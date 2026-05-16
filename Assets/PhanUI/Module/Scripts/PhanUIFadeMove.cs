@@ -52,6 +52,7 @@ namespace Phan.PhanUI
         protected bool fadeRunning;
 
         [Header("Events")]
+        [Space]
         [SerializeField] public UnityEvent onFadeChange;
         [SerializeField] public UnityEvent onFadeIn;
         [SerializeField] public UnityEvent onFadeOut;
@@ -152,6 +153,8 @@ namespace Phan.PhanUI
             if (fade) fadeFunc = (t) => Mathf.Lerp(0f, 1f, t);
             else fadeFunc = (t) => Mathf.Lerp(1f, 0f, t);
 
+            this.fadeRunning = true;
+
             while (elapsedTime < this.fadeTime)
             {
                 elapsedTime += Time.deltaTime;
@@ -162,6 +165,8 @@ namespace Phan.PhanUI
 
                 yield return null;
             }
+
+            this.fadeRunning = false;
 
             this.targetObject.transform.position = this.positionEnd;
 
