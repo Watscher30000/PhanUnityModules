@@ -1,16 +1,24 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using TMPro;
-using System;
 
 namespace Phan.PhanUI
 {
-    public class PhanUIFadeMove : MonoBehaviour
+    public class PhanUIFadeMoveAnim : MonoBehaviour
     {
-        public enum FadeState
+        public interface IReportElement
+        {
+            public void PhanOnStateChange(PhanUIFadeMoveAnim anim);
+
+            public void PhanOnAnimStart(PhanUIFadeMoveAnim anim);
+            public void PhanOnAnimEnd(PhanUIFadeMoveAnim anim);
+        }
+
+        public enum State
         {
             [InspectorName("FADE IN (OPEN)")]
             FADE_IN  = 0,
@@ -18,7 +26,7 @@ namespace Phan.PhanUI
             FADE_OUT = 1
         }
 
-        public enum MoveDirection
+        public enum Direction
         {
             NONE  = 0,
             [InspectorName("NORTH (UP)")]
@@ -31,7 +39,7 @@ namespace Phan.PhanUI
             WEST  = 4,
         }
 
-        protected FadeState state;
+        protected State state = State.FADE_IN;
 
         protected Vector2 positionAnchor;
         protected Vector2 positionStart;
@@ -40,22 +48,25 @@ namespace Phan.PhanUI
         [Header("Elements")]
         [SerializeField] protected GameObject targetObject;
         [SerializeField] protected CanvasGroup targetCanvasGroup;
+        [Space]
+        [SerializeField] protected IReportElement reportObject;
 
         [Header("Animation")]
-        [SerializeField] protected MoveDirection fadeInDirection = MoveDirection.NORTH;
-        [SerializeField] protected MoveDirection fadeOutDirection = MoveDirection.SOUTH;
+        [SerializeField] protected Direction fadeInDirection = Direction.NORTH;
+        [SerializeField] protected Direction fadeOutDirection = Direction.SOUTH;
         [Space]
         [SerializeField] protected Vector2 fadeDistance = new(100f, 100f);
         [SerializeField] protected AnimationCurve fadeCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
         [SerializeField, Range(0.0f, 1.0f)] protected float fadeTime = 0.5f;
-        protected Coroutine fadeRoutine;
-        protected bool fadeRunning;
+
+        protected Coroutine animRoutine;
+        protected bool animRunning;
 
         [Header("Events")]
         [Space]
-        [SerializeField] public UnityEvent onFadeChange;
-        [SerializeField] public UnityEvent onFadeIn;
-        [SerializeField] public UnityEvent onFadeOut;
+        [SerializeField] public UnityEvent onStateChange;
+        [SerializeField] public UnityEvent onAnimStart;
+        [SerializeField] public UnityEvent onAnimEnd;
 
         public void OnValidate()
         {
@@ -65,43 +76,43 @@ namespace Phan.PhanUI
             this.fadeDistance.y = Mathf.Max(default, this.fadeDistance.y);
         }
 
-        public FadeState GetState() => this.state;
+        public State GetState() => this.state;
 
-        public bool IsFadeIn() => (this.state == FadeState.FADE_IN);
-        public bool IsFadeOut() => (this.state == FadeState.FADE_OUT);
+        public bool IsFadeIn() => (this.state == State.FADE_IN);
+        public bool IsFadeOut() => (this.state == State.FADE_OUT);
 
-        protected Vector2 GetOffset(MoveDirection direction)
+        protected Vector2 GetOffset(Direction direction)
         {
             switch (direction)
             {
-                case MoveDirection.NORTH:
+                case Direction.NORTH:
                     return new(default, this.fadeDistance.y);
 
-                case MoveDirection.EAST:
+                case Direction.EAST:
                     return new(this.fadeDistance.x, default);
 
-                case MoveDirection.SOUTH:
+                case Direction.SOUTH:
                     return new(default, -this.fadeDistance.y);
 
-                case MoveDirection.WEST:
+                case Direction.WEST:
                     return new(-this.fadeDistance.x, default);
 
-                case MoveDirection.NONE:
+                case Direction.NONE:
                 default:
                     return Vector2.zero;
             }
         }
 
-        public bool IsFadeRunning() => this.fadeRunning;
+        public bool IsAnimRunning() => this.animRunning;
 
         public void FadeIn()
         {
             Vector2 offset;
 
             if (this.IsFadeIn()) return;
-            if (this.IsFadeRunning()) return;
+            if (this.IsAnimRunning()) return;
 
-            this.state = FadeState.FADE_IN;
+            this.state = State.FADE_IN;
 
             offset = this.GetOffset(this.fadeInDirection);
 
@@ -109,12 +120,12 @@ namespace Phan.PhanUI
             this.positionStart = (this.positionAnchor + offset);
             this.positionEnd = this.positionAnchor;
 
-            this.onFadeChange?.Invoke();
-            this.onFadeIn?.Invoke();
+            this.reportObject?.PhanOnStateChange(this);
+            this.onStateChange?.Invoke();
 
-            if (this.fadeRoutine != null) this.StopCoroutine(this.fadeRoutine);
+            if (this.animRoutine != null) this.StopCoroutine(this.animRoutine);
 
-            this.fadeRoutine = this.StartCoroutine(this.FadeAnimation(true));
+            this.animRoutine = this.StartCoroutine(this.FadeAnimation(true));
         }
 
         public void FadeOut()
@@ -122,9 +133,9 @@ namespace Phan.PhanUI
             Vector2 offset;
 
             if (this.IsFadeOut()) return;
-            if (this.IsFadeRunning()) return;
+            if (this.IsAnimRunning()) return;
 
-            this.state = FadeState.FADE_OUT;
+            this.state = State.FADE_OUT;
 
             offset = this.GetOffset(this.fadeOutDirection);
 
@@ -132,17 +143,17 @@ namespace Phan.PhanUI
             this.positionStart = this.positionAnchor;
             this.positionEnd = (this.positionAnchor + offset);
 
-            this.onFadeChange?.Invoke();
-            this.onFadeOut?.Invoke();
+            this.reportObject?.PhanOnStateChange(this);
+            this.onStateChange?.Invoke();
 
-            if (this.fadeRoutine != null) this.StopCoroutine(this.fadeRoutine);
+            if (this.animRoutine != null) this.StopCoroutine(this.animRoutine);
 
-            this.fadeRoutine = this.StartCoroutine(this.FadeAnimation(false));
+            this.animRoutine = this.StartCoroutine(this.FadeAnimation(false));
         }
 
         protected IEnumerator FadeAnimation(bool fade)
         {
-            float elapsedTime = 0.0f,
+            float elapsedTime = default,
                   atTime;
             Func<float, float> fadeFunc;
 
@@ -153,7 +164,10 @@ namespace Phan.PhanUI
             if (fade) fadeFunc = (t) => Mathf.Lerp(0f, 1f, t);
             else fadeFunc = (t) => Mathf.Lerp(1f, 0f, t);
 
-            this.fadeRunning = true;
+            this.animRunning = true;
+
+            this.reportObject?.PhanOnAnimStart(this);
+            this.onAnimStart?.Invoke();
 
             while (elapsedTime < this.fadeTime)
             {
@@ -166,7 +180,7 @@ namespace Phan.PhanUI
                 yield return null;
             }
 
-            this.fadeRunning = false;
+            this.animRunning = false;
 
             this.targetObject.transform.position = this.positionEnd;
 
@@ -177,6 +191,9 @@ namespace Phan.PhanUI
             if (!fade) this.targetObject.SetActive(false);
 
             this.targetObject.transform.position = this.positionAnchor;
+
+            this.reportObject?.PhanOnAnimEnd(this);
+            this.onAnimEnd?.Invoke();
         }
     }
 }

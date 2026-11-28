@@ -9,7 +9,7 @@ namespace Phan.PhanUI
 {
     public class PhanUIHoverElement : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
-        public interface IHoverReportElement
+        public interface IReportElement
         {
             public void PhanOnHoverChange(PhanUIHoverElement element);
             public void PhanOnHoverStart(PhanUIHoverElement element);
@@ -19,7 +19,7 @@ namespace Phan.PhanUI
         protected bool hoverState;
 
         [Header("Elements")]
-        [SerializeField] protected IHoverReportElement reportObject;
+        [SerializeField] protected IReportElement reportObject;
 
         [Header("Events")]
         [Space]

@@ -17,7 +17,8 @@ namespace Phan.PhanUI.Test
         public TMP_Text down_text;
         public float down_value;
 
-        public PhanUIFadeMove fademove;
+        public PhanUIFadeMoveAnim fadeMove;
+        public PhanUIScaleAnim scale;
 
         public System.Random random;
 
@@ -59,8 +60,14 @@ namespace Phan.PhanUI.Test
 
         public void ToggleWindow()
         {
-            if (this.fademove.IsFadeIn()) this.fademove.FadeOut();
-            else this.fademove.FadeIn();
+            if (this.fadeMove.IsFadeIn()) this.fadeMove.FadeOut();
+            else this.fadeMove.FadeIn();
+        }
+
+        public void SquashStrech()
+        {
+            if (this.scale.IsScaleState()) this.scale.DeScale();
+            else this.scale.Scale();
         }
     }
 }

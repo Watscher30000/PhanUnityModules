@@ -16,8 +16,8 @@ namespace Phan.PhanData
     public delegate void SaveReport(Type type);
     public delegate void LoadReport(Type type);
 
-    public delegate void SetReport(int eid, byte cid);
-    public delegate void UnsetReport(int eid, byte cid);
+    public delegate void SetReport(int id);
+    public delegate void UnsetReport(int id);
 
     public sealed partial class PhanDataBroadcast
     {
@@ -78,22 +78,22 @@ namespace Phan.PhanData
             this.LoadReport.Invoke(typeof(T));
         }
 
-        public void ThrowSetReport<T>(int eid, byte cid) where T : IPhanEntity
+        public void ThrowSetReport<T>(int id) where T : IPhanEntity
         {
             Type type = typeof(T);
 
             if (!this.SetReport.ContainsKey(type)) return;
 
-            this.SetReport[type].Invoke(eid, cid);
+            this.SetReport[type].Invoke(id);
         }
 
-        public void ThrowUnsetReport<T>(int eid, byte cid) where T : IPhanEntity
+        public void ThrowUnsetReport<T>(int id) where T : IPhanEntity
         {
             Type type = typeof(T);
 
             if (!this.UnsetReport.ContainsKey(type)) return;
 
-            this.UnsetReport[type].Invoke(eid, cid);
+            this.UnsetReport[type].Invoke(id);
         }
     }
 }
