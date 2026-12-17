@@ -1,0 +1,14 @@
+{
+    "name": "Phan.PhanTemplate.Net.Tests",
+    "rootNamespace": "Phan.PhanTemplate.Net.Tests",
+    "references": ["UnityEngine.TestRunner", "UnityEditor.TestRunner", "Phan.PhanTemplate.Net"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

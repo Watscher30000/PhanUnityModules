@@ -1,0 +1,9 @@
+{
+  "id": "PhanCampaigns",
+  "displayName": "Phan Campaigns",
+  "version": "0.1.0",
+  "description": "Game sessions, campaigns and save files.",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

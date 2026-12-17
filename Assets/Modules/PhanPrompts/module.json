@@ -1,0 +1,9 @@
+{
+  "id": "PhanPrompts",
+  "displayName": "Phan Prompts",
+  "version": "0.1.0",
+  "description": "Events that can fire at any point during gameplay and offer options.",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

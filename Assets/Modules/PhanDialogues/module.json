@@ -1,0 +1,9 @@
+{
+  "id": "PhanDialogues",
+  "displayName": "Phan Dialogues",
+  "version": "0.1.0",
+  "description": "Larger events and dialogues with option trees, extending PhanPrompts.",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

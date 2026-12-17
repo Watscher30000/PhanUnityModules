@@ -1,0 +1,10 @@
+{
+  "id": "PhanTemplate",
+  "displayName": "Phan Template",
+  "version": "0.1.0",
+  "description": "Empty module template. Copy and rename to start a new module.",
+  "isTemplate": true,
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

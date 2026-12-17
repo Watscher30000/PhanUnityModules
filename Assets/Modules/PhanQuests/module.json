@@ -1,0 +1,9 @@
+{
+  "id": "PhanQuests",
+  "displayName": "Phan Quests",
+  "version": "0.1.0",
+  "description": "Quests and missions.",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

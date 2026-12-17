@@ -1,0 +1,9 @@
+{
+  "id": "PhanItems",
+  "displayName": "Phan Items",
+  "version": "0.1.0",
+  "description": "Abstract resource and item handling with inventories. Crafting and trading build on it as separate modules.",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

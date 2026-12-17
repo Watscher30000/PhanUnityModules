@@ -1,0 +1,14 @@
+{
+    "name": "Phan.PhanTemplate.Net",
+    "rootNamespace": "Phan.PhanTemplate.Net",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": ["!PHAN_HUB_BUILD"],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

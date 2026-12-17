@@ -1,0 +1,9 @@
+{
+  "id": "PhanCore",
+  "displayName": "Phan Core",
+  "version": "0.1.0",
+  "description": "Shared foundation for all modules: config, logging, events, services, deterministic random and versions.",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

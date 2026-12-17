@@ -1,0 +1,9 @@
+{
+  "id": "PhanLocalization",
+  "displayName": "Phan Localization",
+  "version": "0.1.0",
+  "description": "Localization of static text and dynamic text such as player-created content.",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "PhanRunes",
+  "displayName": "Phan Runes",
+  "version": "0.1.0",
+  "description": "Original fantasy rune sets as tile-map sprite sheets, drawn to avoid real symbols that hate groups have misused.",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

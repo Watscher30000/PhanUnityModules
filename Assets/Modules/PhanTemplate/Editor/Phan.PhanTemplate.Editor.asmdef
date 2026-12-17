@@ -1,0 +1,14 @@
+{
+    "name": "Phan.PhanTemplate.Editor",
+    "rootNamespace": "Phan.PhanTemplate.Editor",
+    "references": ["Phan.PhanTemplate.Net", "Phan.PhanTemplate.Unity"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": ["!PHAN_HUB_BUILD"],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

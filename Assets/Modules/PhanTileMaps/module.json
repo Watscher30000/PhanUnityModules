@@ -1,0 +1,9 @@
+{
+  "id": "PhanTileMaps",
+  "displayName": "Phan Tile Maps",
+  "version": "0.1.0",
+  "description": "Tile-based 2D maps with square and hexagon tiles, for large chunked maps (world maps) and smaller multi-level maps (buildings with floors).",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

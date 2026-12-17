@@ -1,0 +1,9 @@
+{
+  "id": "PhanCreatures",
+  "displayName": "Phan Creatures",
+  "version": "0.1.0",
+  "description": "Extensible characters, NPCs and creatures with templates, restrictions and conditions (species, variants).",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}

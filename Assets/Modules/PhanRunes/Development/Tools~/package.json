@@ -1,0 +1,11 @@
+{
+  "name": "phanrunes-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render-runes.mjs"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2"
+  }
+}

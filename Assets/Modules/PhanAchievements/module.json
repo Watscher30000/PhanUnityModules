@@ -1,0 +1,9 @@
+{
+  "id": "PhanAchievements",
+  "displayName": "Phan Achievements",
+  "version": "0.1.0",
+  "description": "In-game achievements.",
+  "dependencies": {},
+  "unityPackages": {},
+  "minUnity": "6000.4"
+}
