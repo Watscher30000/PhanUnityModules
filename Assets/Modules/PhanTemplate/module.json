@@ -6,5 +6,6 @@
   "isTemplate": true,
   "dependencies": {},
   "unityPackages": {},
+  "optional": {},
   "minUnity": "6000.4"
 }

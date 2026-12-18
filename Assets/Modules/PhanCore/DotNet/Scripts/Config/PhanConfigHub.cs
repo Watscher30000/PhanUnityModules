@@ -8,7 +8,7 @@ namespace Phan.PhanCore.Net
 {
     public static class PhanConfigHub
     {
-        public const string DYNAMIC_FILE_NAME = ("user" + PhanINIParser.INI_EXTENSION);
+        public const string DYNAMIC_FILE_NAME = ("user" + PhanINIParser.FILE_EXTENSION);
         public const string STATIC_FOLDER_NAME = "config";
 
         public const string NULL_SECTION_INFO_LOG = "Section({0}) does not exist: Writing new Section";
@@ -319,7 +319,7 @@ namespace Phan.PhanCore.Net
                 throw new DirectoryNotFoundException(string.Format(FOLDER_FATAL_LOG, folder_path));
             }
 
-            file_array = Directory.GetFiles(folder_path, $"*{PhanINIParser.INI_EXTENSION}", SearchOption.AllDirectories);
+            file_array = Directory.GetFiles(folder_path, $"*{PhanINIParser.FILE_EXTENSION}", SearchOption.AllDirectories);
             Array.Sort(file_array, StringComparer.Ordinal);
 
             foreach (var item in file_array) LoadStaticFile(item);

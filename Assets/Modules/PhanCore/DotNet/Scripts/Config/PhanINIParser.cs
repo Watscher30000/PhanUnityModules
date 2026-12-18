@@ -6,7 +6,7 @@ namespace Phan.PhanCore.Net
 {
     public static class PhanINIParser
     {
-        public const string INI_EXTENSION = ".ini";
+        public const string FILE_EXTENSION = ".ini";
 
         public const char COMMENT_IDENTIFIER = '#';
         public const char SECTION_START_IDENTIFIER = '[';

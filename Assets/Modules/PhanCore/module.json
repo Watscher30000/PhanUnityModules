@@ -5,5 +5,8 @@
   "description": "Shared foundation for all modules: config, logging, events, services, deterministic random and versions.",
   "dependencies": {},
   "unityPackages": {},
+  "optional": {
+    "LogUnityBridge": ["DotUnity/Scripts/Logging/PhanLogUnityBridge.cs"]
+  },
   "minUnity": "6000.4"
 }
