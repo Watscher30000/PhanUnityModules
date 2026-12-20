@@ -137,6 +137,33 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
+        public void BootUp_UnusableFolder_DoesNotThrowAndBoots()
+        {
+            LoadConfig("Level=1\nFolder=Log\n");
+            Directory.CreateDirectory(_dynamic);
+            File.WriteAllText(LogFolder, string.Empty);
+
+            Assert.DoesNotThrow(() => PhanLogHub.BootUp());
+
+            Assert.That(PhanLogHub.IsBooted, Is.True);
+        }
+
+        [Test]
+        public void BootUp_UnusableFolder_LogsErrorAndKeepsPublishing()
+        {
+            LoadConfig("Level=1\nFolder=Log\n");
+            Directory.CreateDirectory(_dynamic);
+            File.WriteAllText(LogFolder, string.Empty);
+
+            PhanLogHub.BootUp();
+            PhanLogHub.Info("after");
+
+            Assert.That(_lines, Has.Exactly(1).Matches<KeyValuePair<PhanLogLevel, string>>(
+                entry => entry.Key == PhanLogLevel.ERROR && entry.Value.Contains("could not be opened: Logging without file")));
+            Assert.That(_lines[_lines.Count - 1].Value, Does.EndWith("[INFO] after"));
+        }
+
+        [Test]
         public void Log_BeforeBootUp_IsQueuedUntilBootUp()
         {
             LoadConfig("Level=1\n");

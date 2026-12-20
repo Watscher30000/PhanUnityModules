@@ -18,6 +18,7 @@ namespace Phan.PhanCore.Net
         public const string LEVEL_WARNING_LOG = "Level({0}) is unknown: Keeping Level({1})";
         public const string FORMAT_ERROR_LOG = "{0} [Format error, parameters: {1}]";
         public const string HANDLER_ERROR_LOG = "LogEvent handler({0}) threw an exception";
+        public const string WRITER_ERROR_LOG = "Log folder({0}) could not be opened: Logging without file";
 
         public const string HOME_PATH_MASK = "~";
         public const string PARAMETER_SEPARATOR = ", ";
@@ -275,9 +276,16 @@ namespace Phan.PhanCore.Net
         {
             string file_name = (DateTime.Now.ToString(FILE_NAME_FORMAT, CultureInfo.InvariantCulture) + FILE_EXTENSION);
 
-            Directory.CreateDirectory(folder_path);
+            try
+            {
+                Directory.CreateDirectory(folder_path);
 
-            Writer = new StreamWriter(Path.Combine(folder_path, file_name), true) { AutoFlush = true };
+                Writer = new StreamWriter(Path.Combine(folder_path, file_name), true) { AutoFlush = true };
+            }
+            catch (Exception exception)
+            {
+                Error(exception, WRITER_ERROR_LOG, typeof(PhanLogHub), folder_path);
+            }
         }
 
         #endregion
