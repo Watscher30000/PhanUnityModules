@@ -213,8 +213,10 @@ A `Major.Minor.Patch` version as an immutable struct. It can be compared and use
 | `ToString()` | Always three parts, e.g. `6000.4.0`. |
 | `Zero` | `0.0.0` |
 
-Parsing accepts shorthands and cuts extra parts: `6000` is `6000.0.0`, `6000.4` is `6000.4.0` and
-`1.2.3.4.5` is `1.2.3`. Whitespace around the numbers is allowed. Signs, letters and empty parts are not.
+Parsing only considers the first three version values; anything after them is ignored. Shorthands are
+filled with zeros: `6000` is `6000.0.0`, `6000.4` is `6000.4.0`, and `1.2.3.4.5` and `1.2.3.beta` are
+`1.2.3`. Whitespace around the numbers is allowed. Signs, letters and empty parts in the first three
+values are not.
 
 ## Unity integration
 
