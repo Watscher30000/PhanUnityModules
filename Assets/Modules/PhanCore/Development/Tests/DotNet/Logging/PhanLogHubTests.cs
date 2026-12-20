@@ -99,6 +99,25 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
+        public void BootUp_WithoutFolder_LogsNothing()
+        {
+            LoadConfig("Level=1\n");
+
+            PhanLogHub.BootUp();
+
+            Assert.That(_lines, Is.Empty);
+        }
+
+        [Test]
+        public void BootUp_WithoutLoggingSection_LogsNothing()
+        {
+            PhanLogHub.BootUp();
+
+            Assert.That(_lines, Is.Empty);
+            Assert.That(PhanLogHub.LevelFilter, Is.EqualTo(PhanLogLevel.INFO));
+        }
+
+        [Test]
         public void BootUp_WithoutFolder_CreatesNoFile()
         {
             Boot("Level=1\n");

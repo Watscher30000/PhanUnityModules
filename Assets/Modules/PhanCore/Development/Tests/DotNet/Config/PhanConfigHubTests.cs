@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 
@@ -9,6 +10,7 @@ namespace Phan.PhanCore.Net.Tests
         private string _root;
         private string _static;
         private string _dynamic;
+        private List<string> _errors;
 
         private string UserFile => Path.Combine(_dynamic, PhanConfigHub.DYNAMIC_FILE_NAME);
 
@@ -20,13 +22,29 @@ namespace Phan.PhanCore.Net.Tests
             _dynamic = Path.Combine(_root, "dynamic");
             Directory.CreateDirectory(Path.Combine(_static, PhanConfigHub.STATIC_FOLDER_NAME));
             PhanConfigHub.Clear();
+            _errors = new();
         }
 
         [TearDown]
         public void TearDown()
         {
+            PhanLogHub.LogEvent -= OnLog;
+            PhanLogHub.ShutDown();
             PhanConfigHub.Clear();
             if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        }
+
+        private void OnLog(PhanLogLevel level, string line)
+        {
+            if (level >= PhanLogLevel.ERROR) _errors.Add(line);
+        }
+
+        private void CaptureErrors()
+        {
+            PhanLogHub.ShutDown();
+            PhanLogHub.Clear();
+            PhanLogHub.BootUp();
+            PhanLogHub.LogEvent += OnLog;
         }
 
         private void WriteStatic(string relative_path, string text)
@@ -226,6 +244,57 @@ namespace Phan.PhanCore.Net.Tests
 
             Assert.That(PhanConfigHub.GetString("Logging", "Missing"), Is.Null);
             Assert.That(PhanConfigHub.TryGetString("Missing", "Level", out _), Is.False);
+        }
+
+        [Test]
+        public void TryGet_MissingKeyOrSection_LogsNothing()
+        {
+            WriteStatic("Core.ini", "[Game]\nName=Phan\n");
+            Load();
+            CaptureErrors();
+
+            PhanConfigHub.TryGetString("Game", "Missing", out _);
+            PhanConfigHub.TryGetInt("Missing", "Name", out _);
+            PhanConfigHub.TryGetDynamicPath("Game", "Folder", out _);
+
+            Assert.That(_errors, Is.Empty);
+        }
+
+        [Test]
+        public void Get_MissingKey_LogsEntryError()
+        {
+            WriteStatic("Core.ini", "[Game]\nName=Phan\n");
+            Load();
+            CaptureErrors();
+
+            PhanConfigHub.GetString("Game", "Missing");
+
+            Assert.That(_errors, Has.Exactly(1).Contains("Entry(Missing) not found in Section(Game)"));
+        }
+
+        [Test]
+        public void Get_MissingSection_LogsSectionError()
+        {
+            WriteStatic("Core.ini", "[Game]\nName=Phan\n");
+            Load();
+            CaptureErrors();
+
+            PhanConfigHub.GetInt("Missing", "Name");
+
+            Assert.That(_errors, Has.Exactly(1).Contains("Section(Missing) not found"));
+        }
+
+        [Test]
+        public void Get_InvalidValue_LogsOnlyTypeError()
+        {
+            WriteStatic("Core.ini", "[Game]\nName=Phan\n");
+            Load();
+            CaptureErrors();
+
+            PhanConfigHub.GetInt("Game", "Name");
+
+            Assert.That(_errors, Has.Count.EqualTo(1));
+            Assert.That(_errors[0], Does.Contain("could not be converted"));
         }
 
         [Test]

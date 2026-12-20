@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -41,7 +41,7 @@ namespace Phan.PhanCore.Net
 
         public static string GetDynamicPath(string section, string key)
         {
-            TryGetDynamicPath(section, key, out string value);
+            if (!TryGetDynamicPath(section, key, out string value)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -61,7 +61,7 @@ namespace Phan.PhanCore.Net
 
         public static string GetStaticPath(string section, string key)
         {
-            TryGetStaticPath(section, key, out string value);
+            if (!TryGetStaticPath(section, key, out string value)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -81,7 +81,7 @@ namespace Phan.PhanCore.Net
 
         public static string GetString(string section, string key)
         {
-            TryGetString(section, key, out string value);
+            if (!TryGetString(section, key, out string value)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -98,7 +98,7 @@ namespace Phan.PhanCore.Net
 
         public static int GetInt(string section, string key)
         {
-            TryGetInt(section, key, out int value);
+            if (!TryGetInt(section, key, out int value)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -128,7 +128,7 @@ namespace Phan.PhanCore.Net
 
         public static float GetFloat(string section, string key)
         {
-            TryGetFloat(section, key, out float value);
+            if (!TryGetFloat(section, key, out float value)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -158,7 +158,7 @@ namespace Phan.PhanCore.Net
 
         public static bool GetBool(string section, string key)
         {
-            TryGetBool(section, key, out bool value);
+            if (!TryGetBool(section, key, out bool value)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -209,18 +209,19 @@ namespace Phan.PhanCore.Net
 
             value = null;
 
-            if (!StaticEntryDict.TryGetValue(section.ToUpperInvariant(), out obj))
-            {
-                PhanLogHub.Error(NULL_SECTION_ERROR_LOG, typeof(PhanConfigHub), section);
-
-                return false;
-            }
+            if (!StaticEntryDict.TryGetValue(section.ToUpperInvariant(), out obj)) return false;
 
             value = obj.GetEntry(key);
 
-            if (!value.HasValue) PhanLogHub.Error(NULL_ENTRY_ERROR_LOG, typeof(PhanConfigHub), section, key);
-
             return value.HasValue;
+        }
+
+        private static void LogMissingEntry(string section, string key)
+        {
+            if (ReadDynamicEntry(section, key, out _) || ReadStaticEntry(section, key, out _)) return;
+
+            if (StaticEntryDict.ContainsKey(section.ToUpperInvariant())) PhanLogHub.Error(NULL_ENTRY_ERROR_LOG, typeof(PhanConfigHub), section, key);
+            else PhanLogHub.Error(NULL_SECTION_ERROR_LOG, typeof(PhanConfigHub), section);
         }
 
         #endregion
