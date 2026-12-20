@@ -16,6 +16,11 @@ namespace Phan.PhanCore.Net
         public const string FILE_EXTENSION = ".log";
 
         public const string LEVEL_WARNING_LOG = "Level({0}) is unknown: Keeping Level({1})";
+        public const string FORMAT_ERROR_LOG = "{0} [Format error, parameters: {1}]";
+        public const string HANDLER_ERROR_LOG = "LogEvent handler({0}) threw an exception";
+
+        public const string HOME_PATH_MASK = "~";
+        public const string PARAMETER_SEPARATOR = ", ";
 
         public static event Action<PhanLogLevel, string> LogEvent;
 
@@ -23,6 +28,7 @@ namespace Phan.PhanCore.Net
 
         private static Queue<KeyValuePair<PhanLogLevel, string>> LogQueue;
         private static StreamWriter Writer;
+        private static string[] HomePathVariantArray;
 
         static PhanLogHub()
         {
@@ -30,6 +36,8 @@ namespace Phan.PhanCore.Net
 
             LevelNameArray = Enum.GetNames(typeof(PhanLogLevel));
             LevelFilter = PhanLogLevel.INFO;
+
+            HomePathVariantArray = ReadHomePathVariantArray();
         }
 
         public static string[] LevelNameArray { get; private set; }
@@ -64,17 +72,73 @@ namespace Phan.PhanCore.Net
         private static void PublishLine(PhanLogLevel level, string line)
         {
             Writer?.WriteLine(line);
-            LogEvent?.Invoke(level, line);
+            BroadcastLog(level, line);
+        }
+
+        private static void BroadcastLog(PhanLogLevel level, string line)
+        {
+            Action<PhanLogLevel, string> log_event = LogEvent;
+
+            if (log_event == null) return;
+
+            foreach (Action<PhanLogLevel, string> handler in log_event.GetInvocationList())
+            {
+                try
+                {
+                    handler(level, line);
+                }
+                catch (Exception exception)
+                {
+                    string handler_name = $"{handler.Method.DeclaringType?.Name}.{handler.Method.Name}";
+
+                    Writer?.WriteLine(FormatLine(PhanLogLevel.ERROR, exception, HANDLER_ERROR_LOG, typeof(PhanLogHub), null, 0, new object[] { handler_name }));
+                }
+            }
         }
 
         private static string FormatLine(PhanLogLevel level, Exception exception, string message, Type type, string file_name_path, uint line_number, object[] parameter)
         {
-            string text = ((parameter == null || parameter.Length == 0) ? message : string.Format(CultureInfo.InvariantCulture, message, parameter));
+            string text = FormatText(message, parameter);
             string source = ((type == null) ? string.Empty : (type.Name + ": "));
             string location = ((file_name_path == null) ? string.Empty : $" ({file_name_path}:{line_number})");
             string trace = ((exception == null) ? string.Empty : (Environment.NewLine + exception));
 
-            return $"{DateTime.Now.ToString(TIME_FORMAT, CultureInfo.InvariantCulture)} [{LevelNameArray[(int)level]}] {source}{text}{location}{trace}";
+            return MaskHomePath($"{DateTime.Now.ToString(TIME_FORMAT, CultureInfo.InvariantCulture)} [{LevelNameArray[(int)level]}] {source}{text}{location}{trace}");
+        }
+
+        private static string FormatText(string message, object[] parameter)
+        {
+            if (message == null) return string.Empty;
+            if (parameter == null || parameter.Length == 0) return message;
+
+            try
+            {
+                return string.Format(CultureInfo.InvariantCulture, message, parameter);
+            }
+            catch (FormatException)
+            {
+                string[] value_array = Array.ConvertAll(parameter, value => Convert.ToString(value, CultureInfo.InvariantCulture));
+
+                return string.Format(CultureInfo.InvariantCulture, FORMAT_ERROR_LOG, message, string.Join(PARAMETER_SEPARATOR, value_array));
+            }
+        }
+
+        private static string MaskHomePath(string line)
+        {
+            foreach (string home_path in HomePathVariantArray) line = line.Replace(home_path, HOME_PATH_MASK, StringComparison.OrdinalIgnoreCase);
+
+            return line;
+        }
+
+        private static string[] ReadHomePathVariantArray()
+        {
+            string home_path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+            if (string.IsNullOrEmpty(home_path)) return Array.Empty<string>();
+
+            string slash_path = home_path.Replace('\\', '/');
+
+            return ((slash_path == home_path) ? new[] { home_path } : new[] { home_path, slash_path });
         }
 
         public static void Log(PhanLogLevel level, string message, Type type, params object[] parameter)

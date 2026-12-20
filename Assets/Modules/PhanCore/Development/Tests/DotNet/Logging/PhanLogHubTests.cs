@@ -56,6 +56,17 @@ namespace Phan.PhanCore.Net.Tests
 
         private string ReadLogFile() => File.ReadAllText(Directory.GetFiles(LogFolder, "*" + PhanLogHub.FILE_EXTENSION)[0]);
 
+        private static void ThrowOnLog(PhanLogLevel level, string line) => throw new InvalidOperationException("handler failed");
+
+        private static string RequireHomePath()
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+            if (string.IsNullOrEmpty(home)) Assert.Ignore("No home folder on this platform");
+
+            return home;
+        }
+
         [Test]
         public void BootUp_SetsIsBooted_ShutDown_ResetsIt()
         {
@@ -294,6 +305,138 @@ namespace Phan.PhanCore.Net.Tests
             PhanLogHub.Info("still heard");
 
             Assert.That(_lines, Has.Exactly(1).Matches<KeyValuePair<PhanLogLevel, string>>(entry => entry.Value.Contains("still heard")));
+        }
+
+        [Test]
+        public void Log_MasksHomeFolder_BackslashAndSlash()
+        {
+            string home = RequireHomePath();
+            string save_path = Path.Combine(home, "save");
+            Boot("Level=1\n");
+
+            PhanLogHub.Info("A {0} B {1}", save_path, save_path.Replace('\\', '/'));
+
+            Assert.That(_lines[0].Value, Does.EndWith("[INFO] A ~" + Path.DirectorySeparatorChar + "save B ~/save"));
+        }
+
+        [Test]
+        public void Log_HomeFolderInOtherCase_IsMasked()
+        {
+            string home = RequireHomePath();
+            Boot("Level=1\n");
+
+            PhanLogHub.Info("Path " + home.ToUpperInvariant() + "/x");
+
+            Assert.That(_lines[0].Value, Does.EndWith("[INFO] Path ~/x"));
+        }
+
+        [Test]
+        public void Error_WithException_MasksHomeFolderInTrace()
+        {
+            string home = RequireHomePath();
+            Boot("Level=1\n");
+
+            PhanLogHub.Error(new IOException("Missing " + Path.Combine(home, "file")), "Failed");
+
+            Assert.That(_lines[0].Value, Does.Contain("System.IO.IOException: Missing ~" + Path.DirectorySeparatorChar + "file"));
+            Assert.That(_lines[0].Value, Does.Not.Contain(home));
+        }
+
+        [Test]
+        public void Log_BadFormat_DoesNotThrowAndKeepsRawText()
+        {
+            Boot("Level=1\n");
+
+            Assert.DoesNotThrow(() => PhanLogHub.Info("Loaded {name} items", 3));
+
+            Assert.That(_lines[0].Value, Does.EndWith("[INFO] Loaded {name} items [Format error, parameters: 3]"));
+        }
+
+        [Test]
+        public void Log_BadFormat_FormatsParametersInvariant()
+        {
+            Boot("Level=1\n");
+
+            PhanLogHub.Info("Value {x}", 0.5f, null, "a");
+
+            Assert.That(_lines[0].Value, Does.EndWith("[INFO] Value {x} [Format error, parameters: 0.5, , a]"));
+        }
+
+        [Test]
+        public void Log_NullMessage_DoesNotThrow()
+        {
+            Boot("Level=1\n");
+
+            Assert.DoesNotThrow(() => PhanLogHub.Info((string)null));
+            Assert.DoesNotThrow(() => PhanLogHub.Info((string)null, 1));
+
+            Assert.That(_lines, Has.Count.EqualTo(2));
+            Assert.That(_lines[0].Value, Does.EndWith("[INFO] "));
+            Assert.That(_lines[1].Value, Does.EndWith("[INFO] "));
+        }
+
+        [Test]
+        public void LogEvent_ThrowingHandler_DoesNotThrowToCaller()
+        {
+            Boot("Level=1\n");
+            PhanLogHub.LogEvent += ThrowOnLog;
+
+            try
+            {
+                Assert.DoesNotThrow(() => PhanLogHub.Info("safe"));
+            }
+            finally
+            {
+                PhanLogHub.LogEvent -= ThrowOnLog;
+            }
+        }
+
+        [Test]
+        public void LogEvent_ThrowingHandler_OtherHandlersStillReceiveLine()
+        {
+            List<string> after = new();
+            Action<PhanLogLevel, string> collect = (level, line) => after.Add(line);
+            Boot("Level=1\n");
+            PhanLogHub.LogEvent += ThrowOnLog;
+            PhanLogHub.LogEvent += collect;
+
+            try
+            {
+                PhanLogHub.Info("after throw");
+            }
+            finally
+            {
+                PhanLogHub.LogEvent -= ThrowOnLog;
+                PhanLogHub.LogEvent -= collect;
+            }
+
+            Assert.That(_lines, Has.Count.EqualTo(1));
+            Assert.That(after, Has.Count.EqualTo(1));
+            Assert.That(after[0], Does.EndWith("[INFO] after throw"));
+        }
+
+        [Test]
+        public void LogEvent_ThrowingHandler_WritesErrorLineToFile()
+        {
+            Boot("Level=1\nFolder=Log\n");
+            PhanLogHub.LogEvent += ThrowOnLog;
+
+            try
+            {
+                PhanLogHub.Info("trigger");
+            }
+            finally
+            {
+                PhanLogHub.LogEvent -= ThrowOnLog;
+            }
+
+            PhanLogHub.ShutDown();
+            string file = ReadLogFile();
+
+            Assert.That(file, Does.Contain("[INFO] trigger"));
+            Assert.That(file, Does.Contain("[ERROR] PhanLogHub: LogEvent handler(PhanLogHubTests.ThrowOnLog) threw an exception" + Environment.NewLine));
+            Assert.That(file, Does.Contain("System.InvalidOperationException: handler failed"));
+            Assert.That(_lines, Has.Count.EqualTo(1));
         }
     }
 }
