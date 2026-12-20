@@ -4,7 +4,7 @@ namespace Phan.PhanCore.Net
 {
     public static class PhanRandomHub
     {
-        static PhanRandomHub() => SetSeed((ulong)DateTime.UtcNow.Ticks);
+        static PhanRandomHub() => Reset();
 
         public static ulong Seed { get; private set; }
         public static PhanRandom Master { get; } = new(0);
@@ -18,6 +18,8 @@ namespace Phan.PhanCore.Net
         }
 
         public static void SetSeed(string seed) => SetSeed(PhanRandomHash.Hash(seed));
+
+        public static void Reset() => SetSeed((ulong)DateTime.UtcNow.Ticks);
 
         #endregion
 

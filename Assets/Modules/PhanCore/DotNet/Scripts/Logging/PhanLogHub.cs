@@ -191,6 +191,16 @@ namespace Phan.PhanCore.Net
             }
         }
 
+        public static void Clear()
+        {
+            lock (LockObject)
+            {
+                LogQueue.Clear();
+
+                LevelFilter = PhanLogLevel.INFO;
+            }
+        }
+
         private static void ReadLevel(int value)
         {
             if (value < 0 || value >= LevelNameArray.Length) Warning(LEVEL_WARNING_LOG, typeof(PhanLogHub), value, LevelNameArray[(int)LevelFilter]);

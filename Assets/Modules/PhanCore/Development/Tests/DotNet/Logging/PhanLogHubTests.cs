@@ -23,9 +23,8 @@ namespace Phan.PhanCore.Net.Tests
             Directory.CreateDirectory(Path.Combine(_static, PhanConfigHub.STATIC_FOLDER_NAME));
 
             PhanLogHub.ShutDown();
+            PhanLogHub.Clear();
             PhanConfigHub.Clear();
-            PhanLogHub.BootUp();
-            PhanLogHub.ShutDown();
 
             _lines = new();
             PhanLogHub.LogEvent += OnLog;
@@ -242,6 +241,40 @@ namespace Phan.PhanCore.Net.Tests
             PhanLogHub.Info("later");
 
             Assert.That(_lines, Is.Empty);
+        }
+
+        [Test]
+        public void Clear_DropsQueuedLines()
+        {
+            PhanLogHub.Info("old session");
+
+            PhanLogHub.Clear();
+            LoadConfig("Level=1\n");
+            PhanLogHub.BootUp();
+
+            Assert.That(_lines, Has.None.Matches<KeyValuePair<PhanLogLevel, string>>(entry => entry.Value.Contains("old session")));
+        }
+
+        [Test]
+        public void Clear_ResetsLevelToInfo()
+        {
+            Boot("Level=3\n");
+            PhanLogHub.ShutDown();
+
+            PhanLogHub.Clear();
+
+            Assert.That(PhanLogHub.LevelFilter, Is.EqualTo(PhanLogLevel.INFO));
+        }
+
+        [Test]
+        public void Clear_KeepsLogEventSubscribers()
+        {
+            PhanLogHub.Clear();
+            Boot("Level=1\n");
+
+            PhanLogHub.Info("still heard");
+
+            Assert.That(_lines, Has.Exactly(1).Matches<KeyValuePair<PhanLogLevel, string>>(entry => entry.Value.Contains("still heard")));
         }
     }
 }
