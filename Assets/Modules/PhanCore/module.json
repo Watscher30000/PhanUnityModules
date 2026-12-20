@@ -8,5 +8,11 @@
   "optional": {
     "LogUnityBridge": ["DotUnity/Scripts/Logging/PhanLogUnityBridge.cs"]
   },
+  "config": {
+    "Logging": {
+      "Level": { "value": "1", "comment": "0 = DEBUG, 1 = INFO, 2 = WARNING, 3 = ERROR, 4 = FATAL" },
+      "Folder": { "value": "Log", "comment": "Log folder relative to the dynamic root" }
+    }
+  },
   "minUnity": "6000.4"
 }

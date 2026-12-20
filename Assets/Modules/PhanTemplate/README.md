@@ -12,6 +12,14 @@ Empty module template. Copy and rename to start a new module.
 4. In `module.json`, set `id`, `displayName`, `description` and `version`, and remove `isTemplate`.
 5. Reset `CHANGELOG.md` and this README.
 
+## module.json
+
+- `optional` - named optional parts of the module and the files that belong to them:
+  `"LogUnityBridge": ["DotUnity/Scripts/Logging/PhanLogUnityBridge.cs"]`
+- `config` - the config sections and keys the module needs, with a default value and an optional comment
+  that is written above the key in the config file:
+  `"Logging": { "Level": { "value": "1", "comment": "0 = DEBUG, 1 = INFO" } }`
+
 ## Structure
 
 - `DotNet/` - pure C# code with no Unity references (assembly `Phan.PhanTemplate.Net`, `noEngineReferences`).
