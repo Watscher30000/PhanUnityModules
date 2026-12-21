@@ -18,7 +18,7 @@ namespace Phan.PhanCore.Net
         public const string RUNTIME_ORIGIN_TEXT = "runtime";
 
         public const string SECTION_FORMAT_ERROR_LOG = "INI Invalid Section Format: Section skipped";
-        public const string SECTION_MISSING_INFO_LOG = "INI Entry outside Section: Entry {0} skipped";
+        public const string SECTION_MISSING_WARNING_LOG = "INI Entry outside Section: Entry {0} skipped";
 
         public const string ENTRY_FORMAT_ERROR_LOG = "INI Invalid Entry Format: Entry skipped";
         public const string ENTRY_NULL_WARNING_LOG = "INI Entry Value: Entry {0} is null";
@@ -67,7 +67,7 @@ namespace Phan.PhanCore.Net
                     if (!entry.HasValue) continue;
                     else if (section == null)
                     {
-                        PhanLogHub.WarningAt(SECTION_MISSING_INFO_LOG, typeof(PhanINIParser), file_name, line_number, entry.Value.Key);
+                        PhanLogHub.WarningAt(SECTION_MISSING_WARNING_LOG, typeof(PhanINIParser), file_name, line_number, entry.Value.Key);
 
                         continue;
                     }
@@ -138,7 +138,7 @@ namespace Phan.PhanCore.Net
         {
             if (section.Key == null || section.Key == string.Empty)
             {
-                PhanLogHub.Warning(SECTION_FORMAT_ERROR_LOG, typeof(PhanINIParser));
+                PhanLogHub.Error(SECTION_FORMAT_ERROR_LOG, typeof(PhanINIParser));
 
                 return;
             }
@@ -174,6 +174,8 @@ namespace Phan.PhanCore.Net
 
         private static void WriteEntry(string key, PhanINIEntry entry, StringBuilder builder, bool with_origin = false)
         {
+            if (string.IsNullOrEmpty(entry.Value)) return;
+
             if (with_origin) builder.AppendLine(
                 $"{COMMENT_IDENTIFIER} {LAST_ORIGIN_TEXT} {(entry.FileName == null ? RUNTIME_ORIGIN_TEXT : $"{entry.FileName}:{entry.LineNumber}")}"
             );

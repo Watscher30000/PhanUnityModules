@@ -10,11 +10,9 @@ Module id: `PhanCore` - root namespace: `Phan.PhanCore`
   Targets C# 9 / .NET Standard 2.1 so it also builds outside Unity.
 - `DotUnity/` - Unity integration: MonoBehaviours, ScriptableObjects, prefabs, materials, textures,
   audio and data assets (assembly `Phan.PhanCore.Unity`).
-- `Editor/` - editor-only code (assembly `Phan.PhanCore.Editor`).
+- `Editor/` - reserved for editor-only code, empty for now.
 - `Development/` - test scenes, dev scripts and tests. Only included in `PhanCore-x.y.z.dev.zip`.
   - `Tests/DotNet` - edit mode tests for the pure C# part (`Phan.PhanCore.Net.Tests`)
-  - `Tests/DotUnity` - play mode tests for the Unity part (`Phan.PhanCore.Unity.Tests`)
-  - `Tests/Editor` - editor tests (`Phan.PhanCore.Editor.Tests`)
 
 Inside `namespace Phan.PhanCore.Unity`, a fully qualified `Unity.Something` resolves to this namespace.
 Use `using` directives at the top of the file or `global::Unity...` instead.
@@ -59,27 +57,31 @@ Folder=Log
 Sections and keys are case-insensitive. Lines starting with `#` are comments. A value runs from the
 first `=` to the end of the line, and keys and values are trimmed.
 
+A repeated section is merged and the last value of a repeated key wins. Invalid sections and lines are
+skipped with an error, entries outside a section and empty values log a warning.
+
 ### PhanConfigHub
 
 | Function | Purpose |
 |---|---|
 | `Load(static_root_path, dynamic_root_path)` | Clears and loads all shipped files and the user file. Throws if `<static root>/config` is missing. |
-| `Save()` | Writes the user values to `user.ini`, with comments that show where each value came from. |
+| `Save()` | Writes the user values to `user.ini`, with comments that show where each value came from. Entries without a value are not written. Rewrites the whole file, so hand-written comments in it are lost. Creates the dynamic root folder if needed. Throws if `Load` has not set a dynamic root. |
 | `GetString` / `GetInt` / `GetFloat` / `GetBool` `(section, key)` | Returns the value. Logs an error and returns the default if it is missing or can not be converted. |
 | `TryGetString` / `TryGetInt` / `TryGetFloat` / `TryGetBool` `(section, key, out value)` | Returns `false` silently if the value is missing. Still logs an error if it can not be converted. |
 | `GetStaticPath` / `GetDynamicPath` `(section, key)` and their `TryGet` versions | Combines the value with the static or dynamic root. |
 | `SetString` / `SetInt` / `SetFloat` / `SetBool` `(section, key, value)` | Stores a user value. Shipped values are never changed. |
 | `Reset(section, key)` | Removes the user value, so the shipped value applies again. |
 | `Clear()` / `ClearStatic()` / `ClearDynamic()` | Drops loaded values. |
+| `StaticRoot` / `DynamicRoot` | The root paths of the last `Load`, `null` before it. |
 
 Numbers are read and written with the invariant culture. Bools accept `true/yes/on/1` and `false/no/off/0`.
 
 ### PhanINIParser, PhanINISection, PhanINIEntry
 
 The INI layer under `PhanConfigHub`. `PhanINIParser.Read(reader, file_name)` turns text into sections,
-`PhanINIParser.Write(sections, builder, with_origin)` turns them back into text and leaves out sections
-without any value. A `PhanINISection` holds
-its entries by key, and every `PhanINIEntry` remembers the file and line it came from.
+`PhanINIParser.Write(sections, builder, with_origin)` turns them back into text and leaves out empty
+entries and sections without any value. A `PhanINISection` holds its entries by key, and every
+`PhanINIEntry` remembers the file and line it came from.
 
 ## Logging
 
@@ -91,7 +93,7 @@ its entries by key, and every `PhanINIEntry` remembers the file and line it came
 | `Error` / `Fatal` `(exception, message, [type], params)` | Logs a line followed by the exception and its stack trace. |
 | `DebugAt` ... `FatalAt` `(message, [type], file_name_path, line_number, params)` | Logs a line with its source location. |
 | `Log` / `LogAt` `(level, ...)` | The same with the level as a parameter. |
-| `BootUp()` | Reads `Logging/Level`, `Logging/Folder`, `Logging/FileCount` and `Logging/BatchSize`, opens the log file, deletes the oldest log files and publishes the queued lines. |
+| `BootUp()` | Reads `Logging/Level`, `Logging/Folder`, `Logging/FileCount` and `Logging/BatchSize`, opens the log file, deletes the oldest log files and publishes the queued lines. An unknown level keeps the current one and logs a warning. Does nothing if already booted. |
 | `Flush()` | Writes the pooled lines to the log file now. |
 | `ShutDown()` | Writes the pooled lines and closes the log file. New lines are queued again until the next `BootUp`. |
 | `Clear()` | Drops queued lines and sets the level back to `INFO`. |
@@ -101,6 +103,11 @@ its entries by key, and every `PhanINIEntry` remembers the file and line it came
 A line has the form `<time> [<LEVEL>] <Type>: <text> (<file>:<line>)`, for example
 `2026-12-20 10:04:34.704 [WARNING] PhanServiceHub: Service(ISaveService) is already registered: Replacing it`.
 The type and the location are left out when they are not given, and an exception follows on the next line.
+
+The user's home folder is written as `~` in every line, including exception texts and paths. A format
+text that does not match its parameters is logged as `<message> [Format error, parameters: <values>]`.
+A `LogEvent` subscriber that throws is reported in the log file, and the other subscribers still get
+the line. If the log folder can not be opened, an error is logged and Core keeps logging without a file.
 
 | Config key | `module.json` value | Without the key | Meaning |
 |---|---|---|---|
@@ -249,6 +256,9 @@ Listed as `LogUnityBridge` under `optional` in `module.json`.
 Calls `PhanLogHub.ShutDown()` on `Application.quitting`, so the pooled log lines are written when the app
 quits or Play Mode ends. Needs no setup; delete the file to handle shutdown yourself. Listed as
 `LogFlushOnQuit` under `optional` in `module.json`.
+
+It does not run after a crash or a forced quit, and mobile systems can end a suspended app without it:
+call `PhanLogHub.Flush()` when the app is paused. Lines logged after it ran do not reach the file.
 
 ## module.json
 

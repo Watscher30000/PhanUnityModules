@@ -134,7 +134,7 @@ namespace Phan.PhanCore.Net
             }
         }
 
-        private static string MaskHomePath(string line)
+        internal static string MaskHomePath(string line)
         {
             foreach (string home_path in HomePathVariantArray) line = line.Replace(home_path, HOME_PATH_MASK, StringComparison.OrdinalIgnoreCase);
 

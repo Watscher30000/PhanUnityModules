@@ -20,7 +20,7 @@ namespace Phan.PhanCore.Net
         public const string TYPE_ERROR_LOG = "Value of Entry({1}) in Section({0}) could not be converted to Type({2}): Returning default value";
 
         public const string PATH_FATAL_LOG = "The DynamicRoot is not set: Can not read user config values";
-        public const string FOLDER_FATAL_LOG = "The directory \"{0}\" does not exist or is empty: Can not read config values";
+        public const string FOLDER_FATAL_LOG = "The directory \"{0}\" does not exist: Can not read config values";
 
         static PhanConfigHub()
         {
@@ -316,8 +316,10 @@ namespace Phan.PhanCore.Net
 
             if (!Directory.Exists(folder_path))
             {
+                string message = string.Format(CultureInfo.InvariantCulture, FOLDER_FATAL_LOG, folder_path);
+
                 PhanLogHub.Fatal(FOLDER_FATAL_LOG, typeof(PhanConfigHub), folder_path);
-                throw new DirectoryNotFoundException(string.Format(FOLDER_FATAL_LOG, folder_path));
+                throw new DirectoryNotFoundException(PhanLogHub.MaskHomePath(message));
             }
 
             file_array = Directory.GetFiles(folder_path, $"*{PhanINIParser.FILE_EXTENSION}", SearchOption.AllDirectories);
@@ -329,8 +331,6 @@ namespace Phan.PhanCore.Net
         private static void LoadStaticFile(string file_path)
         {
             Dictionary<string, PhanINISection> dict;
-
-            if (!File.Exists(file_path)) return;
 
             using (StreamReader reader = File.OpenText(file_path))
                 dict = PhanINIParser.Read(reader, Path.GetRelativePath(StaticRoot, file_path).Replace('\\', '/'));

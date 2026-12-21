@@ -470,6 +470,21 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
+        public void Load_MissingConfigFolder_ExceptionMessageMasksHome()
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+            if (string.IsNullOrEmpty(home)) Assert.Ignore("No home folder on this platform");
+
+            string missing = Path.Combine(home, "PhanMissing" + Guid.NewGuid().ToString("N"));
+
+            DirectoryNotFoundException exception = Assert.Throws<DirectoryNotFoundException>(() => PhanConfigHub.Load(missing, _dynamic));
+
+            Assert.That(exception.Message, Does.Contain(PhanLogHub.HOME_PATH_MASK));
+            Assert.That(exception.Message, Does.Not.Contain(home).IgnoreCase);
+        }
+
+        [Test]
         public void Save_WritesOnlyUserValues()
         {
             WriteStatic("Core.ini", "[Logging]\nLevel=Info\nKeep=5\n");
@@ -481,6 +496,20 @@ namespace Phan.PhanCore.Net.Tests
             string text = File.ReadAllText(UserFile);
             Assert.That(text, Does.Contain("level = Debug"));
             Assert.That(text, Does.Not.Contain("keep"));
+        }
+
+        [Test]
+        public void Save_EmptyValue_IsNotWritten()
+        {
+            Load();
+            PhanConfigHub.SetString("Custom", "Name", "Bob");
+            PhanConfigHub.SetString("Custom", "Title", "");
+
+            PhanConfigHub.Save();
+
+            string text = File.ReadAllText(UserFile);
+            Assert.That(text, Does.Contain("name = Bob"));
+            Assert.That(text, Does.Not.Contain("title"));
         }
 
         [Test]

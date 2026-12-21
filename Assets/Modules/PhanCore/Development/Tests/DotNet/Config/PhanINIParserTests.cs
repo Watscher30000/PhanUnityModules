@@ -257,6 +257,20 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
+        public void Write_EntryWithoutValue_IsSkipped()
+        {
+            StringBuilder builder = new();
+
+            PhanINIParser.Write(new[] { Section("A", ("Lost", null), ("Key", "1"), ("Gone", "")) }, builder, true);
+            string text = builder.ToString();
+
+            Assert.That(text, Does.Contain("key = 1"));
+            Assert.That(text, Does.Not.Contain("lost"));
+            Assert.That(text, Does.Not.Contain("gone"));
+            Assert.That(text.Split('#'), Has.Length.EqualTo(4));
+        }
+
+        [Test]
         public void Write_ThenRead_ReturnsSameSectionsAndValues()
         {
             string text = Write(
