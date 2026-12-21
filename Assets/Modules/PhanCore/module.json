@@ -6,7 +6,8 @@
   "dependencies": {},
   "unityPackages": {},
   "optional": {
-    "LogUnityBridge": ["DotUnity/Scripts/Logging/PhanLogUnityBridge.cs"]
+    "LogUnityBridge": ["DotUnity/Scripts/Logging/PhanLogUnityBridge.cs"],
+    "LogFlushOnQuit": ["DotUnity/Scripts/Logging/PhanLogFlushOnQuit.cs"]
   },
   "config": {
     "Logging": {

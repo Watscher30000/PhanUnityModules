@@ -36,6 +36,7 @@ Load the config first, because `PhanLogHub.BootUp` reads its settings from it. E
 
 Log lines are written to the file in batches, so call `PhanLogHub.ShutDown()` (or `PhanLogHub.Flush()`)
 when the app quits, for example from `Application.quitting`. Otherwise the last pooled lines are lost.
+The optional `PhanLogFlushOnQuit` does this for you.
 
 Core is not thread-safe: call it from the main thread only.
 
@@ -242,6 +243,12 @@ Every module with static state should have its own `Phan<Module>StaticReset`.
 A MonoBehaviour that forwards every log line to the Unity console: warnings as `Debug.LogWarning`,
 errors and fatals as `Debug.LogError`, the rest as `Debug.Log`. Override `OnLog` to change the output.
 Listed as `LogUnityBridge` under `optional` in `module.json`.
+
+### PhanLogFlushOnQuit (optional)
+
+Calls `PhanLogHub.ShutDown()` on `Application.quitting`, so the pooled log lines are written when the app
+quits or Play Mode ends. Needs no setup; delete the file to handle shutdown yourself. Listed as
+`LogFlushOnQuit` under `optional` in `module.json`.
 
 ## module.json
 

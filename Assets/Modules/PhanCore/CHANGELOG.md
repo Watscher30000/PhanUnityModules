@@ -18,6 +18,7 @@ All notable changes to this module are documented here. Versions follow semantic
 - Random: deterministic `PhanRandom` instances based on SplitMix64, the global `PhanRandomHub` and
   stateless `PhanRandomHash` hashes for text and coordinates.
 - Versions: `PhanVersion` to parse, compare and check `Major.Minor.Patch` versions.
-- Unity: editor-only `PhanCoreStaticReset` for Play Mode without a domain reload, and the optional
-  `PhanLogUnityBridge` that forwards log lines to the Unity console.
+- Unity: editor-only `PhanCoreStaticReset` for Play Mode without a domain reload, the optional
+  `PhanLogUnityBridge` that forwards log lines to the Unity console and the optional
+  `PhanLogFlushOnQuit` that closes the log file when the app quits.
 - `module.json`: `optional` lists optional parts, `config` lists the config keys Core needs.
