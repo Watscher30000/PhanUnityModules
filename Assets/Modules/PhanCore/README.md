@@ -34,6 +34,11 @@ PhanLogHub.ShutDown();
 Load the config first, because `PhanLogHub.BootUp` reads its settings from it. Everything logged before
 `BootUp` is queued and published once the log has booted. Events, services and random need no startup.
 
+Log lines are written to the file in batches, so call `PhanLogHub.ShutDown()` (or `PhanLogHub.Flush()`)
+when the app quits, for example from `Application.quitting`. Otherwise the last pooled lines are lost.
+
+Core is not thread-safe: call it from the main thread only.
+
 ## Config
 
 Static, read-only config files ship with the game, and one user file holds the player's changes.
@@ -85,8 +90,9 @@ its entries by key, and every `PhanINIEntry` remembers the file and line it came
 | `Error` / `Fatal` `(exception, message, [type], params)` | Logs a line followed by the exception and its stack trace. |
 | `DebugAt` ... `FatalAt` `(message, [type], file_name_path, line_number, params)` | Logs a line with its source location. |
 | `Log` / `LogAt` `(level, ...)` | The same with the level as a parameter. |
-| `BootUp()` | Reads `Logging/Level`, `Logging/Folder` and `Logging/FileCount`, opens the log file, deletes the oldest log files and publishes the queued lines. |
-| `ShutDown()` | Closes the log file. New lines are queued again until the next `BootUp`. |
+| `BootUp()` | Reads `Logging/Level`, `Logging/Folder`, `Logging/FileCount` and `Logging/BatchSize`, opens the log file, deletes the oldest log files and publishes the queued lines. |
+| `Flush()` | Writes the pooled lines to the log file now. |
+| `ShutDown()` | Writes the pooled lines and closes the log file. New lines are queued again until the next `BootUp`. |
 | `Clear()` | Drops queued lines and sets the level back to `INFO`. |
 | `LogEvent` | Raised with the level and the finished line for every published line. |
 | `LevelFilter`, `ValidateLevel(level)`, `IsBooted` | The current minimum level and boot state. |
@@ -100,6 +106,7 @@ The type and the location are left out when they are not given, and an exception
 | `Logging/Level` | `1` | `INFO` | Minimum level as a number, see `PhanLogLevel` |
 | `Logging/Folder` | `Log` | No log file | Log folder relative to the dynamic root. An empty value writes into the dynamic root itself. |
 | `Logging/FileCount` | `10` | All files are kept | Number of log files to keep, including the new one. `0` or less keeps all. Only files named by the log timestamp are deleted. |
+| `Logging/BatchSize` | `50` | Every line is written at once | Number of lines pooled before they are written to the file. `0` or less writes every line at once. `ERROR` and `FATAL` lines are always written at once. |
 
 Each `BootUp` with a folder creates a new file named `yyyy-MM-dd_HH-mm-ss.log`.
 
@@ -241,4 +248,4 @@ Listed as `LogUnityBridge` under `optional` in `module.json`.
 - `optional` - named optional parts of the module and the files that belong to them.
 - `config` - the config sections and keys Core needs, each with a default `value` and an optional
   `comment` that is written above the key in the config file. Core needs `Logging/Level`,
-  `Logging/Folder` and `Logging/FileCount`.
+  `Logging/Folder`, `Logging/FileCount` and `Logging/BatchSize`.

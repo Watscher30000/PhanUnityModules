@@ -56,6 +56,13 @@ namespace Phan.PhanCore.Net.Tests
 
         private string ReadLogFile() => File.ReadAllText(Directory.GetFiles(LogFolder, "*" + PhanLogHub.FILE_EXTENSION)[0]);
 
+        private string PeekLogFile()
+        {
+            using FileStream stream = new(Directory.GetFiles(LogFolder, "*" + PhanLogHub.FILE_EXTENSION)[0], FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using StreamReader reader = new(stream);
+            return reader.ReadToEnd();
+        }
+
         private string[] CreateOldLogFiles(int count)
         {
             string[] path_array = new string[count];
@@ -382,6 +389,95 @@ namespace Phan.PhanCore.Net.Tests
             PhanLogHub.ShutDown();
 
             Assert.That(ReadLogFile(), Does.Contain("[INFO] to file"));
+        }
+
+        [Test]
+        public void Log_BelowBatchSize_IsNotInFileYet()
+        {
+            Boot("Level=1\nFolder=Log\nBatchSize=3\n");
+
+            PhanLogHub.Info("first");
+            PhanLogHub.Info("second");
+
+            Assert.That(PeekLogFile(), Does.Not.Contain("[INFO] first"));
+            Assert.That(_lines, Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void Log_ReachingBatchSize_WritesBatch()
+        {
+            Boot("Level=1\nFolder=Log\nBatchSize=3\n");
+
+            PhanLogHub.Info("first");
+            PhanLogHub.Info("second");
+            PhanLogHub.Info("third");
+            string file = PeekLogFile();
+
+            Assert.That(file, Does.Contain("[INFO] first"));
+            Assert.That(file, Does.Contain("[INFO] third"));
+        }
+
+        [Test]
+        public void Error_IsWrittenImmediately()
+        {
+            Boot("Level=1\nFolder=Log\nBatchSize=50\n");
+
+            PhanLogHub.Info("before");
+            PhanLogHub.Error("boom");
+            string file = PeekLogFile();
+
+            Assert.That(file, Does.Contain("[INFO] before"));
+            Assert.That(file, Does.Contain("[ERROR] boom"));
+        }
+
+        [Test]
+        public void Flush_WritesPooledLines()
+        {
+            Boot("Level=1\nFolder=Log\nBatchSize=50\n");
+
+            PhanLogHub.Info("pooled");
+            PhanLogHub.Flush();
+
+            Assert.That(PeekLogFile(), Does.Contain("[INFO] pooled"));
+        }
+
+        [Test]
+        public void BatchSizeZero_WritesEveryLine()
+        {
+            Boot("Level=1\nFolder=Log\nBatchSize=0\n");
+
+            PhanLogHub.Info("direct");
+
+            Assert.That(PeekLogFile(), Does.Contain("[INFO] direct"));
+        }
+
+        [Test]
+        public void WithoutBatchSize_WritesEveryLine()
+        {
+            Boot("Level=1\nFolder=Log\n");
+
+            PhanLogHub.Info("direct");
+
+            Assert.That(PeekLogFile(), Does.Contain("[INFO] direct"));
+        }
+
+        [Test]
+        public void ShutDown_WritesPooledLines()
+        {
+            Boot("Level=1\nFolder=Log\nBatchSize=50\n");
+
+            PhanLogHub.Info("pooled");
+            PhanLogHub.ShutDown();
+
+            Assert.That(ReadLogFile(), Does.Contain("[INFO] pooled"));
+        }
+
+        [Test]
+        public void Flush_WithoutFile_DoesNotThrow()
+        {
+            Boot("Level=1\n");
+
+            Assert.DoesNotThrow(() => PhanLogHub.Flush());
         }
 
         [Test]

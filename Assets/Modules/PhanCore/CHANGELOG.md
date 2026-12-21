@@ -11,7 +11,8 @@ All notable changes to this module are documented here. Versions follow semantic
   `PhanINISection` and `PhanINIEntry` read and write INI text and remember where each value came from.
 - Logging: `PhanLogHub` with five levels, exception and source location overloads, a queue until
   `BootUp`, a timestamped log file and `LogEvent`. Level, folder and file count are read from the
-  `Logging` section; only the newest `FileCount` log files are kept.
+  `Logging` section; only the newest `FileCount` log files are kept and lines are written in batches
+  of `BatchSize`.
 - Events: `PhanEventHub` and `IPhanEvent` for type-safe global events that broadcast without allocating.
 - Services: `PhanServiceHub` and `IPhanService` to register and find services by type.
 - Random: deterministic `PhanRandom` instances based on SplitMix64, the global `PhanRandomHub` and
