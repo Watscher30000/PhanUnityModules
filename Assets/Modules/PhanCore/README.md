@@ -73,6 +73,7 @@ skipped with an error, entries outside a section and empty values log a warning.
 | `Reset(section, key)` | Removes the user value, so the shipped value applies again. |
 | `Clear()` / `ClearStatic()` / `ClearDynamic()` | Drops loaded values. |
 | `StaticRoot` / `DynamicRoot` | The root paths of the last `Load`, `null` before it. |
+| `MaskHomePath(text)` | Replaces the user's home folder in a text with `~`. Log lines are masked automatically; use it for other texts that may contain paths. Works without `Load`. |
 
 Numbers are read and written with the invariant culture. Bools accept `true/yes/on/1` and `false/no/off/0`.
 

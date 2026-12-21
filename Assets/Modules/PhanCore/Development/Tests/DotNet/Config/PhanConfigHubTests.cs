@@ -469,18 +469,47 @@ namespace Phan.PhanCore.Net.Tests
             Assert.That(File.Exists(UserFile), Is.True);
         }
 
-        [Test]
-        public void Load_MissingConfigFolder_ExceptionMessageMasksHome()
+        private static string RequireHomePath()
         {
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
             if (string.IsNullOrEmpty(home)) Assert.Ignore("No home folder on this platform");
 
+            return home;
+        }
+
+        [Test]
+        public void MaskHomePath_ReplacesHomeFolder_BackslashAndSlash()
+        {
+            string path = Path.Combine(RequireHomePath(), "save");
+
+            string masked = PhanConfigHub.MaskHomePath(path + " " + path.Replace('\\', '/'));
+
+            Assert.That(masked, Is.EqualTo("~" + Path.DirectorySeparatorChar + "save ~/save"));
+        }
+
+        [Test]
+        public void MaskHomePath_WithoutHomeFolder_ReturnsSameText()
+        {
+            Assert.That(PhanConfigHub.MaskHomePath("config/Core.ini"), Is.EqualTo("config/Core.ini"));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        public void MaskHomePath_NullOrEmpty_ReturnsSameText(string text)
+        {
+            Assert.That(PhanConfigHub.MaskHomePath(text), Is.EqualTo(text));
+        }
+
+        [Test]
+        public void Load_MissingConfigFolder_ExceptionMessageMasksHome()
+        {
+            string home = RequireHomePath();
             string missing = Path.Combine(home, "PhanMissing" + Guid.NewGuid().ToString("N"));
 
             DirectoryNotFoundException exception = Assert.Throws<DirectoryNotFoundException>(() => PhanConfigHub.Load(missing, _dynamic));
 
-            Assert.That(exception.Message, Does.Contain(PhanLogHub.HOME_PATH_MASK));
+            Assert.That(exception.Message, Does.Contain(PhanConfigHub.HOME_PATH_MASK));
             Assert.That(exception.Message, Does.Not.Contain(home).IgnoreCase);
         }
 

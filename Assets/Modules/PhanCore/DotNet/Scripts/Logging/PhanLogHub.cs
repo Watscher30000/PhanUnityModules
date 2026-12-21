@@ -23,14 +23,12 @@ namespace Phan.PhanCore.Net
         public const string WRITER_ERROR_LOG = "Log folder({0}) could not be opened: Logging without file";
         public const string DELETE_WARNING_LOG = "Old log file({0}) could not be deleted: {1}";
 
-        public const string HOME_PATH_MASK = "~";
         public const string PARAMETER_SEPARATOR = ", ";
 
         public static event Action<PhanLogLevel, string> LogEvent;
 
         private static Queue<KeyValuePair<PhanLogLevel, string>> LogQueue;
         private static StreamWriter Writer;
-        private static string[] HomePathVariantArray;
         private static int BatchSize;
         private static int BatchCount;
 
@@ -40,8 +38,6 @@ namespace Phan.PhanCore.Net
 
             LevelNameArray = Enum.GetNames(typeof(PhanLogLevel));
             LevelFilter = PhanLogLevel.INFO;
-
-            HomePathVariantArray = ReadHomePathVariantArray();
         }
 
         public static string[] LevelNameArray { get; private set; }
@@ -114,7 +110,7 @@ namespace Phan.PhanCore.Net
             string location = ((file_name_path == null) ? string.Empty : $" ({file_name_path}:{line_number})");
             string trace = ((exception == null) ? string.Empty : (Environment.NewLine + exception));
 
-            return MaskHomePath($"{DateTime.Now.ToString(TIME_FORMAT, CultureInfo.InvariantCulture)} [{LevelNameArray[(int)level]}] {source}{text}{location}{trace}");
+            return PhanConfigHub.MaskHomePath($"{DateTime.Now.ToString(TIME_FORMAT, CultureInfo.InvariantCulture)} [{LevelNameArray[(int)level]}] {source}{text}{location}{trace}");
         }
 
         private static string FormatText(string message, object[] parameter)
@@ -132,24 +128,6 @@ namespace Phan.PhanCore.Net
 
                 return string.Format(CultureInfo.InvariantCulture, FORMAT_ERROR_LOG, message, string.Join(PARAMETER_SEPARATOR, value_array));
             }
-        }
-
-        internal static string MaskHomePath(string line)
-        {
-            foreach (string home_path in HomePathVariantArray) line = line.Replace(home_path, HOME_PATH_MASK, StringComparison.OrdinalIgnoreCase);
-
-            return line;
-        }
-
-        private static string[] ReadHomePathVariantArray()
-        {
-            string home_path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-
-            if (string.IsNullOrEmpty(home_path)) return Array.Empty<string>();
-
-            string slash_path = home_path.Replace('\\', '/');
-
-            return ((slash_path == home_path) ? new[] { home_path } : new[] { home_path, slash_path });
         }
 
         public static void Log(PhanLogLevel level, string message, Type type, params object[] parameter)

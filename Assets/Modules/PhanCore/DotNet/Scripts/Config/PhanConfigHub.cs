@@ -11,6 +11,8 @@ namespace Phan.PhanCore.Net
         public const string DYNAMIC_FILE_NAME = ("user" + PhanINIParser.FILE_EXTENSION);
         public const string STATIC_FOLDER_NAME = "config";
 
+        public const string HOME_PATH_MASK = "~";
+
         public const string NULL_SECTION_INFO_LOG = "Section({0}) does not exist: Writing new Section";
         public const string NULL_SECTION_ERROR_LOG = "Section({0}) not found: Reading null value";
 
@@ -22,10 +24,14 @@ namespace Phan.PhanCore.Net
         public const string PATH_FATAL_LOG = "The DynamicRoot is not set: Can not read user config values";
         public const string FOLDER_FATAL_LOG = "The directory \"{0}\" does not exist: Can not read config values";
 
+        private static readonly string[] HomePathVariantArray;
+
         static PhanConfigHub()
         {
             StaticEntryDict = new();
             DynamicEntryDict = new();
+
+            HomePathVariantArray = ReadHomePathVariantArray();
         }
 
         public static readonly string[] BoolPositiveStringValueArray = new string[] { "true",  "yes", "on",  "1" };
@@ -319,7 +325,7 @@ namespace Phan.PhanCore.Net
                 string message = string.Format(CultureInfo.InvariantCulture, FOLDER_FATAL_LOG, folder_path);
 
                 PhanLogHub.Fatal(FOLDER_FATAL_LOG, typeof(PhanConfigHub), folder_path);
-                throw new DirectoryNotFoundException(PhanLogHub.MaskHomePath(message));
+                throw new DirectoryNotFoundException(MaskHomePath(message));
             }
 
             file_array = Directory.GetFiles(folder_path, $"*{PhanINIParser.FILE_EXTENSION}", SearchOption.AllDirectories);
@@ -447,6 +453,30 @@ namespace Phan.PhanCore.Net
             Directory.CreateDirectory(DynamicRoot);
 
             return DynamicRoot;
+        }
+
+        #endregion
+
+        #region Home Path
+
+        public static string MaskHomePath(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+
+            foreach (string home_path in HomePathVariantArray) text = text.Replace(home_path, HOME_PATH_MASK, StringComparison.OrdinalIgnoreCase);
+
+            return text;
+        }
+
+        private static string[] ReadHomePathVariantArray()
+        {
+            string home_path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+            if (string.IsNullOrEmpty(home_path)) return Array.Empty<string>();
+
+            string slash_path = home_path.Replace('\\', '/');
+
+            return ((slash_path == home_path) ? new[] { home_path } : new[] { home_path, slash_path });
         }
 
         #endregion
