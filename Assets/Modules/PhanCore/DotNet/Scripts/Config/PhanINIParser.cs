@@ -143,6 +143,8 @@ namespace Phan.PhanCore.Net
                 return;
             }
 
+            if (!HasValue(section)) return;
+
             if (with_origin)
             {
                 builder.AppendLine(
@@ -158,6 +160,16 @@ namespace Phan.PhanCore.Net
             foreach (var item in section.EntryDict) WriteEntry(item.Key, item.Value, builder, with_origin);
 
             builder.AppendLine();
+        }
+
+        private static bool HasValue(PhanINISection section)
+        {
+            foreach (PhanINIEntry item in section.EntryDict.Values)
+            {
+                if (!string.IsNullOrEmpty(item.Value)) return true;
+            }
+
+            return false;
         }
 
         private static void WriteEntry(string key, PhanINIEntry entry, StringBuilder builder, bool with_origin = false)

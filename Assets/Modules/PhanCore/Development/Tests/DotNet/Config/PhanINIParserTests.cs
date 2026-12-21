@@ -249,6 +249,14 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
+        public void Write_SectionWithoutValues_IsSkipped()
+        {
+            string text = Write(Section("Empty", ("Lost", null), ("Gone", "")), Section("None"), Section("A", ("Key", "1")));
+
+            Assert.That(text, Is.EqualTo("[A]" + NL + "key = 1" + NL + NL));
+        }
+
+        [Test]
         public void Write_ThenRead_ReturnsSameSectionsAndValues()
         {
             string text = Write(

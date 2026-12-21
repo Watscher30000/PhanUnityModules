@@ -71,7 +71,8 @@ Numbers are read and written with the invariant culture. Bools accept `true/yes/
 ### PhanINIParser, PhanINISection, PhanINIEntry
 
 The INI layer under `PhanConfigHub`. `PhanINIParser.Read(reader, file_name)` turns text into sections,
-`PhanINIParser.Write(sections, builder, with_origin)` turns them back into text. A `PhanINISection` holds
+`PhanINIParser.Write(sections, builder, with_origin)` turns them back into text and leaves out sections
+without any value. A `PhanINISection` holds
 its entries by key, and every `PhanINIEntry` remembers the file and line it came from.
 
 ## Logging
