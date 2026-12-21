@@ -84,7 +84,7 @@ its entries by key, and every `PhanINIEntry` remembers the file and line it came
 | `Error` / `Fatal` `(exception, message, [type], params)` | Logs a line followed by the exception and its stack trace. |
 | `DebugAt` ... `FatalAt` `(message, [type], file_name_path, line_number, params)` | Logs a line with its source location. |
 | `Log` / `LogAt` `(level, ...)` | The same with the level as a parameter. |
-| `BootUp()` | Reads `Logging/Level` and `Logging/Folder`, opens the log file and publishes the queued lines. |
+| `BootUp()` | Reads `Logging/Level`, `Logging/Folder` and `Logging/FileCount`, opens the log file, deletes the oldest log files and publishes the queued lines. |
 | `ShutDown()` | Closes the log file. New lines are queued again until the next `BootUp`. |
 | `Clear()` | Drops queued lines and sets the level back to `INFO`. |
 | `LogEvent` | Raised with the level and the finished line for every published line. |
@@ -98,6 +98,7 @@ The type and the location are left out when they are not given, and an exception
 |---|---|---|---|
 | `Logging/Level` | `1` | `INFO` | Minimum level as a number, see `PhanLogLevel` |
 | `Logging/Folder` | `Log` | No log file | Log folder relative to the dynamic root. An empty value writes into the dynamic root itself. |
+| `Logging/FileCount` | `10` | All files are kept | Number of log files to keep, including the new one. `0` or less keeps all. Only files named by the log timestamp are deleted. |
 
 Each `BootUp` with a folder creates a new file named `yyyy-MM-dd_HH-mm-ss.log`.
 
@@ -238,5 +239,5 @@ Listed as `LogUnityBridge` under `optional` in `module.json`.
 
 - `optional` - named optional parts of the module and the files that belong to them.
 - `config` - the config sections and keys Core needs, each with a default `value` and an optional
-  `comment` that is written above the key in the config file. Core needs `Logging/Level` and
-  `Logging/Folder`.
+  `comment` that is written above the key in the config file. Core needs `Logging/Level`,
+  `Logging/Folder` and `Logging/FileCount`.

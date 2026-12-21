@@ -56,6 +56,23 @@ namespace Phan.PhanCore.Net.Tests
 
         private string ReadLogFile() => File.ReadAllText(Directory.GetFiles(LogFolder, "*" + PhanLogHub.FILE_EXTENSION)[0]);
 
+        private string[] CreateOldLogFiles(int count)
+        {
+            string[] path_array = new string[count];
+
+            Directory.CreateDirectory(LogFolder);
+
+            for (int i = 0; i < count; i++)
+            {
+                path_array[i] = Path.Combine(LogFolder, $"2020-01-01_00-00-0{i + 1}" + PhanLogHub.FILE_EXTENSION);
+                File.WriteAllText(path_array[i], "old");
+            }
+
+            return path_array;
+        }
+
+        private string[] GetLogFiles() => Directory.GetFiles(LogFolder, "*" + PhanLogHub.FILE_EXTENSION);
+
         private static void ThrowOnLog(PhanLogLevel level, string line) => throw new InvalidOperationException("handler failed");
 
         private static string RequireHomePath()
@@ -161,6 +178,84 @@ namespace Phan.PhanCore.Net.Tests
             Assert.That(_lines, Has.Exactly(1).Matches<KeyValuePair<PhanLogLevel, string>>(
                 entry => entry.Key == PhanLogLevel.ERROR && entry.Value.Contains("could not be opened: Logging without file")));
             Assert.That(_lines[_lines.Count - 1].Value, Does.EndWith("[INFO] after"));
+        }
+
+        [Test]
+        public void BootUp_FileCount_DeletesOldestFiles()
+        {
+            string[] old_array = CreateOldLogFiles(5);
+
+            Boot("Level=1\nFolder=Log\nFileCount=3\n");
+
+            Assert.That(GetLogFiles(), Has.Length.EqualTo(3));
+            Assert.That(File.Exists(old_array[0]), Is.False);
+            Assert.That(File.Exists(old_array[1]), Is.False);
+            Assert.That(File.Exists(old_array[2]), Is.False);
+            Assert.That(File.Exists(old_array[3]), Is.True);
+            Assert.That(File.Exists(old_array[4]), Is.True);
+        }
+
+        [Test]
+        public void BootUp_FileCountZero_KeepsAllFiles()
+        {
+            CreateOldLogFiles(5);
+
+            Boot("Level=1\nFolder=Log\nFileCount=0\n");
+
+            Assert.That(GetLogFiles(), Has.Length.EqualTo(6));
+        }
+
+        [Test]
+        public void BootUp_WithoutFileCount_KeepsAllFiles()
+        {
+            CreateOldLogFiles(5);
+
+            Boot("Level=1\nFolder=Log\n");
+
+            Assert.That(GetLogFiles(), Has.Length.EqualTo(6));
+        }
+
+        [Test]
+        public void BootUp_FileCount_KeepsForeignFiles()
+        {
+            CreateOldLogFiles(2);
+            string foreign_path = Path.Combine(LogFolder, "notes" + PhanLogHub.FILE_EXTENSION);
+            File.WriteAllText(foreign_path, "keep");
+
+            Boot("Level=1\nFolder=Log\nFileCount=1\n");
+
+            Assert.That(File.Exists(foreign_path), Is.True);
+            Assert.That(GetLogFiles(), Has.Length.EqualTo(2));
+        }
+
+        [Test]
+        public void BootUp_FileCount_AfterFilesDeletedOutsideRuntime_KeepsRemaining()
+        {
+            string[] old_array = CreateOldLogFiles(5);
+            File.Delete(old_array[0]);
+            File.Delete(old_array[2]);
+            File.Delete(old_array[4]);
+
+            Assert.DoesNotThrow(() => Boot("Level=1\nFolder=Log\nFileCount=3\n"));
+
+            Assert.That(GetLogFiles(), Has.Length.EqualTo(3));
+            Assert.That(File.Exists(old_array[1]), Is.True);
+            Assert.That(File.Exists(old_array[3]), Is.True);
+        }
+
+        [Test]
+        public void BootUp_FolderDeletedOutsideRuntime_CreatesItAgain()
+        {
+            Boot("Level=1\nFolder=Log\nFileCount=3\n");
+            PhanLogHub.ShutDown();
+            Directory.Delete(LogFolder, true);
+
+            PhanLogHub.BootUp();
+            PhanLogHub.Info("recreated");
+            PhanLogHub.ShutDown();
+
+            Assert.That(GetLogFiles(), Has.Length.EqualTo(1));
+            Assert.That(ReadLogFile(), Does.Contain("[INFO] recreated"));
         }
 
         [Test]

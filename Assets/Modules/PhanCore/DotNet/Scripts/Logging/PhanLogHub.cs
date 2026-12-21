@@ -10,6 +10,7 @@ namespace Phan.PhanCore.Net
         public const string CONFIG_SECTION = "Logging";
         public const string LEVEL_KEY = "Level";
         public const string FOLDER_KEY = "Folder";
+        public const string FILE_COUNT_KEY = "FileCount";
 
         public const string FILE_NAME_FORMAT = "yyyy-MM-dd_HH-mm-ss";
         public const string TIME_FORMAT = "yyyy-MM-dd HH:mm:ss.fff";
@@ -19,6 +20,7 @@ namespace Phan.PhanCore.Net
         public const string FORMAT_ERROR_LOG = "{0} [Format error, parameters: {1}]";
         public const string HANDLER_ERROR_LOG = "LogEvent handler({0}) threw an exception";
         public const string WRITER_ERROR_LOG = "Log folder({0}) could not be opened: Logging without file";
+        public const string DELETE_WARNING_LOG = "Old log file({0}) could not be deleted: {1}";
 
         public const string HOME_PATH_MASK = "~";
         public const string PARAMETER_SEPARATOR = ", ";
@@ -235,7 +237,12 @@ namespace Phan.PhanCore.Net
                 if (IsBooted) return;
 
                 if (PhanConfigHub.TryGetInt(CONFIG_SECTION, LEVEL_KEY, out int level)) ReadLevel(level);
-                if (PhanConfigHub.TryGetDynamicPath(CONFIG_SECTION, FOLDER_KEY, out string folder_path)) OpenWriter(folder_path);
+                if (PhanConfigHub.TryGetDynamicPath(CONFIG_SECTION, FOLDER_KEY, out string folder_path))
+                {
+                    PhanConfigHub.TryGetInt(CONFIG_SECTION, FILE_COUNT_KEY, out int file_count);
+
+                    OpenWriter(folder_path, file_count);
+                }
 
                 IsBooted = true;
 
@@ -272,19 +279,49 @@ namespace Phan.PhanCore.Net
             else LevelFilter = (PhanLogLevel)value;
         }
 
-        private static void OpenWriter(string folder_path)
+        private static void OpenWriter(string folder_path, int file_count)
         {
             string file_name = (DateTime.Now.ToString(FILE_NAME_FORMAT, CultureInfo.InvariantCulture) + FILE_EXTENSION);
+            string file_path = Path.Combine(folder_path, file_name);
 
             try
             {
                 Directory.CreateDirectory(folder_path);
 
-                Writer = new StreamWriter(Path.Combine(folder_path, file_name), true) { AutoFlush = true };
+                Writer = new StreamWriter(file_path, true) { AutoFlush = true };
             }
             catch (Exception exception)
             {
                 Error(exception, WRITER_ERROR_LOG, typeof(PhanLogHub), folder_path);
+
+                return;
+            }
+
+            if (file_count > 0) DeleteOldFiles(folder_path, file_path, file_count);
+        }
+
+        private static void DeleteOldFiles(string folder_path, string file_path, int file_count)
+        {
+            List<string> file_list = new();
+
+            foreach (string item in Directory.GetFiles(folder_path, "*" + FILE_EXTENSION))
+            {
+                if (DateTime.TryParseExact(Path.GetFileNameWithoutExtension(item), FILE_NAME_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) file_list.Add(item);
+            }
+
+            file_list.Remove(file_path);
+            file_list.Sort(StringComparer.Ordinal);
+
+            for (int i = 0; i < (file_list.Count - (file_count - 1)); i++)
+            {
+                try
+                {
+                    File.Delete(file_list[i]);
+                }
+                catch (Exception exception)
+                {
+                    Warning(DELETE_WARNING_LOG, typeof(PhanLogHub), file_list[i], exception.Message);
+                }
             }
         }
 

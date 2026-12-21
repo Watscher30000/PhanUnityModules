@@ -11,7 +11,8 @@
   "config": {
     "Logging": {
       "Level": { "value": "1", "comment": "0 = DEBUG, 1 = INFO, 2 = WARNING, 3 = ERROR, 4 = FATAL" },
-      "Folder": { "value": "Log", "comment": "Log folder relative to the dynamic root" }
+      "Folder": { "value": "Log", "comment": "Log folder relative to the dynamic root" },
+      "FileCount": { "value": "10", "comment": "Number of log files to keep, 0 keeps all" }
     }
   },
   "minUnity": "6000.4"
