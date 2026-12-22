@@ -489,7 +489,7 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
-        public void Clear_KeepsLogEventSubscribers()
+        public void Clear_KeepsLogEventHandler()
         {
             PhanLogHub.Clear();
             Boot("Level=1\n");
@@ -584,27 +584,62 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
-        public void LogEvent_ThrowingHandler_OtherHandlersStillReceiveLine()
+        public void LogEvent_SecondHandler_ReplacesFirstWithWarning()
         {
-            List<string> after = new();
-            Action<PhanLogLevel, string> collect = (level, line) => after.Add(line);
+            List<string> second = new();
+            Action<PhanLogLevel, string> collect = (level, line) => second.Add(line);
             Boot("Level=1\n");
-            PhanLogHub.LogEvent += ThrowOnLog;
+
             PhanLogHub.LogEvent += collect;
 
             try
             {
-                PhanLogHub.Info("after throw");
+                PhanLogHub.Info("only second");
             }
             finally
             {
-                PhanLogHub.LogEvent -= ThrowOnLog;
                 PhanLogHub.LogEvent -= collect;
             }
 
+            Assert.That(_lines, Is.Empty);
+            Assert.That(second, Has.Count.EqualTo(2));
+            Assert.That(second[0], Does.EndWith("[WARNING] PhanLogHub: " + PhanLogHub.HANDLER_WARNING_LOG));
+            Assert.That(second[1], Does.EndWith("[INFO] only second"));
+        }
+
+        [Test]
+        public void LogEvent_SameHandlerAgain_LogsNoWarning()
+        {
+            Boot("Level=1\n");
+
+            PhanLogHub.LogEvent += OnLog;
+            PhanLogHub.Info("once");
+
             Assert.That(_lines, Has.Count.EqualTo(1));
-            Assert.That(after, Has.Count.EqualTo(1));
-            Assert.That(after[0], Does.EndWith("[INFO] after throw"));
+            Assert.That(_lines[0].Value, Does.EndWith("[INFO] once"));
+        }
+
+        [Test]
+        public void LogEvent_RemovingOldHandler_KeepsNewOne()
+        {
+            List<string> second = new();
+            Action<PhanLogLevel, string> collect = (level, line) => second.Add(line);
+            Boot("Level=1\n");
+            PhanLogHub.LogEvent += collect;
+            second.Clear();
+
+            try
+            {
+                PhanLogHub.LogEvent -= OnLog;
+                PhanLogHub.Info("still second");
+            }
+            finally
+            {
+                PhanLogHub.LogEvent -= collect;
+            }
+
+            Assert.That(second, Has.Count.EqualTo(1));
+            Assert.That(second[0], Does.EndWith("[INFO] still second"));
         }
 
         [Test]
@@ -628,7 +663,6 @@ namespace Phan.PhanCore.Net.Tests
             Assert.That(file, Does.Contain("[INFO] trigger"));
             Assert.That(file, Does.Contain("[ERROR] PhanLogHub: LogEvent handler(PhanLogHubTests.ThrowOnLog) threw an exception" + Environment.NewLine));
             Assert.That(file, Does.Contain("System.InvalidOperationException: handler failed"));
-            Assert.That(_lines, Has.Count.EqualTo(1));
         }
     }
 }

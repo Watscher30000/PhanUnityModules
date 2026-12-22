@@ -67,7 +67,7 @@ code never stop the game.
 | Case | Reaction |
 |---|---|
 | Missing or bad data, such as a config value, a service or a version text | Logged, a default is returned |
-| An event or log handler throws | Logged, the other handlers still run |
+| An event or log handler throws | Logged, the other event handlers still run |
 | `user.ini` can not be read or written, or the log file can not be written | Logged as an error, Core keeps running |
 | The shipped config can not be read, or `Save` is called before `Load` | Throws |
 | A config section, key or root path is `null` | Throws `ArgumentNullException` |
@@ -161,7 +161,7 @@ for values that were created at runtime.
 | `BootUp()` | Reads `Logging/Level`, `Logging/Folder` and `Logging/FileCount`, opens the log file, deletes the oldest log files and publishes the queued lines that reach the level. An unknown level keeps the current one and logs a warning. Does nothing if already booted. |
 | `ShutDown()` | Closes the log file. New lines are queued again until the next `BootUp`. |
 | `Clear()` | Drops queued lines and sets the level back to `INFO`. |
-| `LogEvent` | Raised with the level and the finished line for every published line. |
+| `LogEvent` | Raised with the level and the finished line for every published line. Takes one handler: adding another one replaces it and logs a warning, and only the current handler can be removed. |
 | `LevelFilter`, `ValidateLevel(level)`, `IsBooted` | The minimum level (`INFO` by default), whether a level reaches it, and the boot state. |
 | `LevelNameArray` | The level names in order. |
 
@@ -171,9 +171,8 @@ The type and the location are left out when they are not given, and an exception
 
 The user's home folder is written as `~` in every line, including exception texts and paths. A format
 text that does not match its parameters is logged as `<message> [Format error, parameters: <values>]`.
-A `LogEvent` subscriber that throws is reported in the log file, and the other subscribers still get
-the line. If the log folder can not be opened or the log file can not be written, an error is logged and
-Core keeps logging without a file.
+A `LogEvent` handler that throws is reported in the log file. If the log folder can not be opened or the
+log file can not be written, an error is logged and Core keeps logging without a file.
 
 | Config key | `module.json` value | Without the key | Meaning |
 |---|---|---|---|
@@ -310,7 +309,7 @@ without them, so each file can be deleted on its own.
 
 Editor only. Runs before every play session and resets the static state of all Core hubs: events,
 services, random seed, config and logging. Without it, entering Play Mode without a domain reload keeps
-the state of the last session. `LogEvent` subscribers are kept; they unsubscribe themselves. Listed as
+the state of the last session. The `LogEvent` handler is kept; it removes itself. Listed as
 `CoreStaticReset`.
 
 Every module with static state should have its own `Phan<Module>StaticReset`.
@@ -319,7 +318,8 @@ Every module with static state should have its own `Phan<Module>StaticReset`.
 
 A MonoBehaviour that forwards every log line to the Unity console: warnings as `Debug.LogWarning`,
 errors and fatals as `Debug.LogError`, the rest as `Debug.Log`. Add it to a GameObject; it forwards the
-lines published while it is enabled. Override `OnLog` to change the output.
+lines published while it is enabled. It is the one handler of `LogEvent`, so override `OnLog` to change the
+output or to send the lines to more places.
 Listed as `LogUnityBridge`.
 
 ## module.json

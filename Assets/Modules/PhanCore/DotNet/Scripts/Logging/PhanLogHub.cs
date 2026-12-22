@@ -18,6 +18,7 @@ namespace Phan.PhanCore.Net
 
         public const string LEVEL_WARNING_LOG = "Level({0}) is unknown: Keeping Level({1})";
         public const string FORMAT_ERROR_LOG = "{0} [Format error, parameters: {1}]";
+        public const string HANDLER_WARNING_LOG = "LogEvent already has a handler: Replacing it";
         public const string HANDLER_ERROR_LOG = "LogEvent handler({0}) threw an exception";
         public const string WRITER_ERROR_LOG = "Log folder({0}) could not be opened: Logging without file";
         public const string FILE_ERROR_LOG = "Log file could not be written: Logging without file";
@@ -25,8 +26,23 @@ namespace Phan.PhanCore.Net
 
         public const string PARAMETER_SEPARATOR = ", ";
 
-        public static event Action<PhanLogLevel, string> LogEvent;
+        public static event Action<PhanLogLevel, string> LogEvent
+        {
+            add
+            {
+                bool is_replaced = (LogHandler != null && LogHandler != value);
 
+                LogHandler = value;
+
+                if (is_replaced) Warning(HANDLER_WARNING_LOG, typeof(PhanLogHub));
+            }
+            remove
+            {
+                if (LogHandler == value) LogHandler = null;
+            }
+        }
+
+        private static Action<PhanLogLevel, string> LogHandler;
         private static Queue<KeyValuePair<PhanLogLevel, string>> LogQueue;
         private static StreamWriter Writer;
 
@@ -86,22 +102,19 @@ namespace Phan.PhanCore.Net
 
         private static void BroadcastLog(PhanLogLevel level, string line)
         {
-            Action<PhanLogLevel, string> log_event = LogEvent;
+            Action<PhanLogLevel, string> handler = LogHandler;
 
-            if (log_event == null) return;
+            if (handler == null) return;
 
-            foreach (Action<PhanLogLevel, string> handler in log_event.GetInvocationList())
+            try
             {
-                try
-                {
-                    handler(level, line);
-                }
-                catch (Exception exception)
-                {
-                    string handler_name = $"{handler.Method.DeclaringType?.Name}.{handler.Method.Name}";
+                handler(level, line);
+            }
+            catch (Exception exception)
+            {
+                string handler_name = $"{handler.Method.DeclaringType?.Name}.{handler.Method.Name}";
 
-                    WriteLine(FormatLine(PhanLogLevel.ERROR, exception, HANDLER_ERROR_LOG, typeof(PhanLogHub), null, 0, new object[] { handler_name }));
-                }
+                WriteLine(FormatLine(PhanLogLevel.ERROR, exception, HANDLER_ERROR_LOG, typeof(PhanLogHub), null, 0, new object[] { handler_name }));
             }
         }
 
