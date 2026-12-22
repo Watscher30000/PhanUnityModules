@@ -53,7 +53,8 @@ PhanLogHub.ShutDown();
 Load the config first, because `PhanLogHub.BootUp` reads its settings from it. Everything logged before
 `BootUp` is queued and published once the log has booted. Events, services and random need no startup.
 
-Every log line is in the file at once, so no lines are lost when the app quits or crashes.
+After `BootUp`, every log line is in the file at once, so no lines are lost when the app quits or crashes.
+Lines that are still queued before `BootUp` are lost.
 `PhanLogHub.ShutDown()` only closes the file; without it the file stays open until the app ends.
 
 Core is not thread-safe: call it from the main thread only.
@@ -80,8 +81,11 @@ Static, read-only config files ship with the game, and one user file holds the p
 
 | Location | Content |
 |---|---|
-| `<static root>/config/**/*.ini` | Shipped config, loaded in ordinal file order. A later file overrides the same key. |
+| `<static root>/config/**/*.ini` | Shipped config, loaded in ordinal order of the paths written with `/`, the same on every system. A later file overrides the same key. |
 | `<dynamic root>/user.ini` | User values. They override shipped values and are the only values `Save` writes. |
+
+The static root must be a normal folder. On Android and WebGL Unity's `StreamingAssets` is not one, so copy
+the shipped config to a normal folder first and use that as the static root.
 
 ```ini
 [Logging]
@@ -102,10 +106,10 @@ section are skipped with it.
 | Function | Purpose |
 |---|---|
 | `Load(static_root_path, dynamic_root_path)` | Clears and loads all shipped files and the user file. Throws if `<static root>/config` is missing. If `user.ini` can not be read, an error is logged and the shipped values are used; the next `Save` then writes a file without the unread values. |
-| `Save()` | Writes the user values to `user.ini`, with comments that show where each value came from. Entries without a value are not written. Rewrites the whole file, so hand-written comments in it are lost. Creates the dynamic root folder if needed. Returns `false` and logs an error if the file can not be written. Throws `InvalidOperationException` if `Load` has not set a dynamic root. |
+| `Save()` | Writes the user values to `user.ini`, with comments that show where each value came from. Entries without a value are not written. Rewrites the whole file, so hand-written comments in it are lost. Writes to `user.ini.tmp` first and then replaces `user.ini`, so a failed save keeps the old file. Creates the dynamic root folder if needed. Returns `false` and logs an error if the file can not be written. Throws `InvalidOperationException` if `Load` has not set a dynamic root. |
 | `GetString` / `GetInt` / `GetFloat` / `GetBool` `(section, key)` | Returns the value. Logs an error and returns the default if it is missing or can not be converted. |
 | `TryGetString` / `TryGetInt` / `TryGetFloat` / `TryGetBool` `(section, key, out value)` | Returns `false` silently if the value is missing. Still logs an error if it can not be converted. |
-| `GetStaticPath` / `GetDynamicPath` `(section, key)` and their `TryGet` versions | Combines the value with the static or dynamic root. An empty value gives the root itself. Without that root the result is `null`. |
+| `GetStaticPath` / `GetDynamicPath` `(section, key)` and their `TryGet` versions | Combines the value with the static or dynamic root. An empty value gives the root itself. Without that root the result is `null`. A value that is not a valid path logs an error and also gives `null`. |
 | `SetString` / `SetInt` / `SetFloat` / `SetBool` `(section, key, value)` | Stores a user value until `Save` writes it. Creates unknown sections and keys. Shipped values are never changed. |
 | `Reset(section, key)` | Removes the user value, so the shipped value applies again. |
 | `Clear()` / `ClearStatic()` / `ClearDynamic()` | Drops all, the shipped or the user values from memory. Files and the root paths stay as they are, so `Save` after `Clear` writes an empty `user.ini`. |
@@ -117,7 +121,8 @@ in any case (`BoolPositiveStringValueArray`, `BoolNegativeStringValueArray`) and
 `true` and `false`.
 
 `Set` does not check its texts. These can not be read back from `user.ini`: empty names, a section name
-with `]`, a key with `=` or starting with `#` or `[`, and names or values with line breaks.
+with `]`, a key with `=` or starting with `#` or `[`, and names or values with line breaks. Spaces at the
+start or end of a name or value are lost after saving and loading.
 
 ### PhanINIParser, PhanINISection, PhanINIEntry
 

@@ -119,6 +119,17 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
+        public void Load_FolderNameStartsWithOther_LongerNameWins()
+        {
+            WriteStatic("Mod/A.ini", "[Logging]\nLevel=Mod\n");
+            WriteStatic("Mod2/A.ini", "[Logging]\nLevel=Mod2\n");
+
+            Load();
+
+            Assert.That(PhanConfigHub.GetString("Logging", "Level"), Is.EqualTo("Mod2"));
+        }
+
+        [Test]
         public void Load_EntryLocation_IsPathRelativeToStaticRootAndLine()
         {
             WriteStatic("Sub/Core.ini", "# comment\n[Logging]\nLevel=Info\n");
@@ -285,6 +296,19 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
+        public void Get_MissingKeyInRuntimeSection_LogsEntryError()
+        {
+            Load();
+            PhanConfigHub.SetInt("Runtime", "A", 1);
+            CaptureErrors();
+
+            PhanConfigHub.GetInt("Runtime", "B");
+
+            Assert.That(_errors, Has.Count.EqualTo(1));
+            Assert.That(_errors[0], Does.Contain("Entry(B) not found in Section(Runtime)"));
+        }
+
+        [Test]
         public void Get_InvalidValue_LogsOnlyTypeError()
         {
             WriteStatic("Core.ini", "[Game]\nName=Phan\n");
@@ -422,6 +446,18 @@ namespace Phan.PhanCore.Net.Tests
             Assert.That(PhanConfigHub.GetString("A", "Float"), Is.EqualTo("0.25"));
             Assert.That(PhanConfigHub.GetString("A", "On"), Is.EqualTo("true"));
             Assert.That(PhanConfigHub.GetString("A", "Off"), Is.EqualTo("false"));
+        }
+
+        [TestCase(5592405.5f)]
+        [TestCase(1.0000001f)]
+        [TestCase(float.MaxValue)]
+        public void SetFloat_ReadsBackExactly(float value)
+        {
+            Load();
+
+            PhanConfigHub.SetFloat("A", "Float", value);
+
+            Assert.That(PhanConfigHub.GetFloat("A", "Float"), Is.EqualTo(value));
         }
 
         [Test]
@@ -698,12 +734,45 @@ namespace Phan.PhanCore.Net.Tests
             Assert.That(_errors, Is.Empty);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void GetPath_InvalidPath_LogsErrorAndReturnsNull(bool is_static)
+        {
+            WriteStatic("Core.ini", "[Logging]\nPath=Lo\0g\n");
+            Load();
+            CaptureErrors();
+
+            string path = (is_static ? PhanConfigHub.GetStaticPath("Logging", "Path") : PhanConfigHub.GetDynamicPath("Logging", "Path"));
+
+            Assert.That(path, Is.Null);
+            Assert.That(_errors, Has.Count.EqualTo(1));
+            Assert.That(_errors[0], Does.Contain("is not a valid path"));
+            Assert.That(_errors[0], Does.Contain("(config/Core.ini:2)"));
+        }
+
         [Test]
         public void Save_Success_ReturnsTrue()
         {
             Load();
 
             Assert.That(PhanConfigHub.Save(), Is.True);
+            Assert.That(PhanConfigHub.Save(), Is.True);
+            Assert.That(File.Exists(UserFile), Is.True);
+            Assert.That(File.Exists(UserFile + PhanConfigHub.TEMPORARY_FILE_EXTENSION), Is.False);
+        }
+
+        [Test]
+        public void Save_Fails_KeepsOldUserFile()
+        {
+            string text = "[Audio]\nVolume=7\n";
+            WriteUser(text);
+            Load();
+            PhanConfigHub.SetInt("Audio", "Volume", 3);
+
+            using (new FileStream(UserFile, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.That(PhanConfigHub.Save(), Is.False);
+
+            Assert.That(File.ReadAllText(UserFile), Is.EqualTo(text));
         }
 
         [Test]

@@ -10,6 +10,7 @@ namespace Phan.PhanCore.Net
     {
         public const string DYNAMIC_FILE_NAME = ("user" + PhanINIParser.FILE_EXTENSION);
         public const string STATIC_FOLDER_NAME = "config";
+        public const string TEMPORARY_FILE_EXTENSION = ".tmp";
 
         public const string HOME_PATH_MASK = "~";
 
@@ -20,6 +21,7 @@ namespace Phan.PhanCore.Net
         public const string NULL_ENTRY_ERROR_LOG = "Entry({1}) not found in Section({0}): Reading null value";
 
         public const string TYPE_ERROR_LOG = "Value of Entry({1}) in Section({0}) could not be converted to Type({2}): Returning default value";
+        public const string PATH_ERROR_LOG = "Value of Entry({1}) in Section({0}) is not a valid path: Returning null";
 
         public const string PATH_FATAL_LOG = "The DynamicRoot is not set: Can not write user config values";
         public const string FOLDER_FATAL_LOG = "The directory \"{0}\" does not exist: Can not read config values";
@@ -54,19 +56,7 @@ namespace Phan.PhanCore.Net
 
             return value;
         }
-        public static bool TryGetDynamicPath(string section, string key, out string value)
-        {
-            bool check = TryGetString(section, key, out string raw);
-
-            if (DynamicRoot == null || !check)
-            {
-                value = null;
-                check = false;
-            }
-            else value = (string.IsNullOrEmpty(raw) ? DynamicRoot : Path.Combine(DynamicRoot, raw));
-
-            return check;
-        }
+        public static bool TryGetDynamicPath(string section, string key, out string value) => TryGetPath(DynamicRoot, section, key, out value);
 
         public static string GetStaticPath(string section, string key)
         {
@@ -74,18 +64,32 @@ namespace Phan.PhanCore.Net
 
             return value;
         }
-        public static bool TryGetStaticPath(string section, string key, out string value)
+        public static bool TryGetStaticPath(string section, string key, out string value) => TryGetPath(StaticRoot, section, key, out value);
+
+        private static bool TryGetPath(string root, string section, string key, out string value)
         {
-            bool check = TryGetString(section, key, out string raw);
+            PhanINIEntry? entry;
 
-            if (StaticRoot == null || !check)
+            value = null;
+
+            ReadDynamicEntry(section, key, out entry);
+
+            if (!entry.HasValue) ReadStaticEntry(section, key, out entry);
+
+            if (!entry.HasValue || root == null) return false;
+
+            try
             {
-                value = null;
-                check = false;
+                value = (string.IsNullOrEmpty(entry.Value.Value) ? root : Path.Combine(root, entry.Value.Value));
             }
-            else value = (string.IsNullOrEmpty(raw) ? StaticRoot : Path.Combine(StaticRoot, raw));
+            catch (ArgumentException)
+            {
+                PhanLogHub.ErrorAt(PATH_ERROR_LOG, typeof(PhanConfigHub), entry.Value.FileName, entry.Value.LineNumber, section, key);
 
-            return check;
+                return false;
+            }
+
+            return true;
         }
 
         public static string GetString(string section, string key)
@@ -238,7 +242,9 @@ namespace Phan.PhanCore.Net
 
         private static void LogMissingEntry(string section, string key)
         {
-            if (StaticEntryDict.ContainsKey(section.ToUpperInvariant())) PhanLogHub.Error(NULL_ENTRY_ERROR_LOG, typeof(PhanConfigHub), section, key);
+            string name = section.ToUpperInvariant();
+
+            if (StaticEntryDict.ContainsKey(name) || DynamicEntryDict.ContainsKey(name)) PhanLogHub.Error(NULL_ENTRY_ERROR_LOG, typeof(PhanConfigHub), section, key);
             else PhanLogHub.Error(NULL_SECTION_ERROR_LOG, typeof(PhanConfigHub), section);
         }
 
@@ -250,7 +256,7 @@ namespace Phan.PhanCore.Net
 
         public static void SetInt(string section, string key, int value) => SetString(section, key, value.ToString(CultureInfo.InvariantCulture));
 
-        public static void SetFloat(string section, string key, float value) => SetString(section, key, value.ToString(CultureInfo.InvariantCulture));
+        public static void SetFloat(string section, string key, float value) => SetString(section, key, value.ToString("R", CultureInfo.InvariantCulture));
 
         public static void SetBool(string section, string key, bool value)
             => SetString(section, key, (value ? BoolPositiveStringValueArray[default] : BoolNegativeStringValueArray[default]));
@@ -346,6 +352,7 @@ namespace Phan.PhanCore.Net
             }
 
             file_array = Directory.GetFiles(folder_path, $"*{PhanINIParser.FILE_EXTENSION}", SearchOption.AllDirectories);
+            file_array = Array.ConvertAll(file_array, item => item.Replace(Path.DirectorySeparatorChar, '/'));
             Array.Sort(file_array, StringComparer.Ordinal);
 
             foreach (var item in file_array) LoadStaticFile(item);
@@ -464,15 +471,17 @@ namespace Phan.PhanCore.Net
 
             StringBuilder builder = new();
             string file_path = Path.Combine(DynamicRoot, DYNAMIC_FILE_NAME);
+            string temporary_path = (file_path + TEMPORARY_FILE_EXTENSION);
 
             PhanINIParser.Write(DynamicEntryDict.Values, builder, true);
 
             try
             {
                 Directory.CreateDirectory(DynamicRoot);
+                File.WriteAllText(temporary_path, builder.ToString());
 
-                using (StreamWriter writer = new StreamWriter(file_path, false))
-                    writer.Write(builder.ToString());
+                if (File.Exists(file_path)) File.Replace(temporary_path, file_path, null);
+                else File.Move(temporary_path, file_path);
             }
             catch (Exception exception)
             {
