@@ -11,7 +11,6 @@ namespace Phan.PhanCore.Net
         public const string LEVEL_KEY = "Level";
         public const string FOLDER_KEY = "Folder";
         public const string FILE_COUNT_KEY = "FileCount";
-        public const string BATCH_SIZE_KEY = "BatchSize";
 
         public const string FILE_NAME_FORMAT = "yyyy-MM-dd_HH-mm-ss";
         public const string TIME_FORMAT = "yyyy-MM-dd HH:mm:ss.fff";
@@ -30,8 +29,6 @@ namespace Phan.PhanCore.Net
 
         private static Queue<KeyValuePair<PhanLogLevel, string>> LogQueue;
         private static StreamWriter Writer;
-        private static int BatchSize;
-        private static int BatchCount;
 
         static PhanLogHub()
         {
@@ -69,11 +66,11 @@ namespace Phan.PhanCore.Net
 
         private static void PublishLine(PhanLogLevel level, string line)
         {
-            WriteLine(level, line);
+            WriteLine(line);
             BroadcastLog(level, line);
         }
 
-        private static void WriteLine(PhanLogLevel level, string line)
+        private static void WriteLine(string line)
         {
             if (Writer == null) return;
 
@@ -84,13 +81,7 @@ namespace Phan.PhanCore.Net
             catch (Exception exception)
             {
                 CloseWriter(exception);
-
-                return;
             }
-
-            BatchCount++;
-
-            if (BatchCount >= BatchSize || level >= PhanLogLevel.ERROR) Flush();
         }
 
         private static void BroadcastLog(PhanLogLevel level, string line)
@@ -109,7 +100,7 @@ namespace Phan.PhanCore.Net
                 {
                     string handler_name = $"{handler.Method.DeclaringType?.Name}.{handler.Method.Name}";
 
-                    WriteLine(PhanLogLevel.ERROR, FormatLine(PhanLogLevel.ERROR, exception, HANDLER_ERROR_LOG, typeof(PhanLogHub), null, 0, new object[] { handler_name }));
+                    WriteLine(FormatLine(PhanLogLevel.ERROR, exception, HANDLER_ERROR_LOG, typeof(PhanLogHub), null, 0, new object[] { handler_name }));
                 }
             }
         }
@@ -235,9 +226,6 @@ namespace Phan.PhanCore.Net
             if (PhanConfigHub.TryGetDynamicPath(CONFIG_SECTION, FOLDER_KEY, out string folder_path))
             {
                 PhanConfigHub.TryGetInt(CONFIG_SECTION, FILE_COUNT_KEY, out int file_count);
-                PhanConfigHub.TryGetInt(CONFIG_SECTION, BATCH_SIZE_KEY, out int batch_size);
-
-                BatchSize = batch_size;
 
                 OpenWriter(folder_path, file_count);
             }
@@ -254,21 +242,6 @@ namespace Phan.PhanCore.Net
             CloseWriter();
 
             IsBooted = false;
-        }
-
-        public static void Flush()
-        {
-            if (Writer == null) return;
-
-            try
-            {
-                Writer.Flush();
-                BatchCount = 0;
-            }
-            catch (Exception exception)
-            {
-                CloseWriter(exception);
-            }
         }
 
         public static void Clear()
@@ -293,7 +266,7 @@ namespace Phan.PhanCore.Net
             {
                 Directory.CreateDirectory(folder_path);
 
-                Writer = new StreamWriter(file_path, true);
+                Writer = new StreamWriter(file_path, true) { AutoFlush = true };
             }
             catch (Exception exception)
             {
@@ -310,7 +283,6 @@ namespace Phan.PhanCore.Net
             StreamWriter writer = Writer;
 
             Writer = null;
-            BatchCount = 0;
 
             try
             {

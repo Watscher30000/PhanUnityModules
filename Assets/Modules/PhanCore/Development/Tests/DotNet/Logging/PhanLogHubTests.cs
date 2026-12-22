@@ -81,14 +81,13 @@ namespace Phan.PhanCore.Net.Tests
 
         private string[] GetLogFiles() => Directory.GetFiles(LogFolder, "*" + PhanLogHub.FILE_EXTENSION);
 
-        private static void BreakLogFile(int batch_size = 0)
+        private static void BreakLogFile()
         {
             MemoryStream stream = new();
-            StreamWriter writer = new(stream);
+            StreamWriter writer = new(stream) { AutoFlush = true };
             stream.Dispose();
 
             typeof(PhanLogHub).GetField("Writer", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, writer);
-            typeof(PhanLogHub).GetField("BatchSize", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, batch_size);
         }
 
         private void AssertFileErrorLoggedOnce()
@@ -406,92 +405,13 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
-        public void Log_BelowBatchSize_IsNotInFileYet()
-        {
-            Boot("Level=1\nFolder=Log\nBatchSize=3\n");
-
-            PhanLogHub.Info("first");
-            PhanLogHub.Info("second");
-
-            Assert.That(PeekLogFile(), Does.Not.Contain("[INFO] first"));
-            Assert.That(_lines, Has.Count.EqualTo(2));
-        }
-
-        [Test]
-        public void Log_ReachingBatchSize_WritesBatch()
-        {
-            Boot("Level=1\nFolder=Log\nBatchSize=3\n");
-
-            PhanLogHub.Info("first");
-            PhanLogHub.Info("second");
-            PhanLogHub.Info("third");
-            string file = PeekLogFile();
-
-            Assert.That(file, Does.Contain("[INFO] first"));
-            Assert.That(file, Does.Contain("[INFO] third"));
-        }
-
-        [Test]
-        public void Error_IsWrittenImmediately()
-        {
-            Boot("Level=1\nFolder=Log\nBatchSize=50\n");
-
-            PhanLogHub.Info("before");
-            PhanLogHub.Error("boom");
-            string file = PeekLogFile();
-
-            Assert.That(file, Does.Contain("[INFO] before"));
-            Assert.That(file, Does.Contain("[ERROR] boom"));
-        }
-
-        [Test]
-        public void Flush_WritesPooledLines()
-        {
-            Boot("Level=1\nFolder=Log\nBatchSize=50\n");
-
-            PhanLogHub.Info("pooled");
-            PhanLogHub.Flush();
-
-            Assert.That(PeekLogFile(), Does.Contain("[INFO] pooled"));
-        }
-
-        [Test]
-        public void BatchSizeZero_WritesEveryLine()
-        {
-            Boot("Level=1\nFolder=Log\nBatchSize=0\n");
-
-            PhanLogHub.Info("direct");
-
-            Assert.That(PeekLogFile(), Does.Contain("[INFO] direct"));
-        }
-
-        [Test]
-        public void WithoutBatchSize_WritesEveryLine()
+        public void Log_IsInFileAtOnce()
         {
             Boot("Level=1\nFolder=Log\n");
 
             PhanLogHub.Info("direct");
 
             Assert.That(PeekLogFile(), Does.Contain("[INFO] direct"));
-        }
-
-        [Test]
-        public void ShutDown_WritesPooledLines()
-        {
-            Boot("Level=1\nFolder=Log\nBatchSize=50\n");
-
-            PhanLogHub.Info("pooled");
-            PhanLogHub.ShutDown();
-
-            Assert.That(ReadLogFile(), Does.Contain("[INFO] pooled"));
-        }
-
-        [Test]
-        public void Flush_WithoutFile_DoesNotThrow()
-        {
-            Boot("Level=1\n");
-
-            Assert.DoesNotThrow(() => PhanLogHub.Flush());
         }
 
         [TestCase(1)]
@@ -512,25 +432,11 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
-        public void Flush_BrokenFile_DoesNotThrow()
-        {
-            Boot("Level=1\n");
-            BreakLogFile(50);
-            PhanLogHub.Info("pooled");
-            Assert.That(_lines, Has.Count.EqualTo(1));
-
-            Assert.DoesNotThrow(() => PhanLogHub.Flush());
-
-            AssertFileErrorLoggedOnce();
-        }
-
-        [Test]
         public void ShutDown_BrokenFile_DoesNotThrowAndShutsDown()
         {
             Boot("Level=1\n");
-            BreakLogFile(50);
-            PhanLogHub.Info("pooled");
-            Assert.That(_lines, Has.Count.EqualTo(1));
+            BreakLogFile();
+            PhanLogHub.Info("lost");
 
             Assert.DoesNotThrow(() => PhanLogHub.ShutDown());
 
