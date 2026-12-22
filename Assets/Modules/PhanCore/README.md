@@ -38,6 +38,19 @@ The optional `PhanLogFlushOnQuit` does this for you.
 
 Core is not thread-safe: call it from the main thread only.
 
+## Errors and exceptions
+
+Core throws only when it can not work at all or when the calling code is wrong. Data, disk and foreign
+code never stop the game.
+
+| Case | Reaction |
+|---|---|
+| Missing or bad data, such as a config value, a service or a version text | Logged, a default is returned |
+| An event or log handler throws | Logged, the other handlers still run |
+| `user.ini` can not be read or written, or the log file can not be written | Logged as an error, Core keeps running |
+| The shipped config can not be read, or `Save` is called before `Load` | Throws |
+| A config section, key or root path is `null` | Throws `ArgumentNullException` |
+
 ## Config
 
 Static, read-only config files ship with the game, and one user file holds the player's changes.
@@ -64,8 +77,8 @@ skipped with an error, entries outside a section and empty values log a warning.
 
 | Function | Purpose |
 |---|---|
-| `Load(static_root_path, dynamic_root_path)` | Clears and loads all shipped files and the user file. Throws if `<static root>/config` is missing. |
-| `Save()` | Writes the user values to `user.ini`, with comments that show where each value came from. Entries without a value are not written. Rewrites the whole file, so hand-written comments in it are lost. Creates the dynamic root folder if needed. Throws if `Load` has not set a dynamic root. |
+| `Load(static_root_path, dynamic_root_path)` | Clears and loads all shipped files and the user file. Throws if `<static root>/config` is missing. If `user.ini` can not be read, an error is logged and the shipped values are used; the next `Save` then writes a file without the unread values. |
+| `Save()` | Writes the user values to `user.ini`, with comments that show where each value came from. Entries without a value are not written. Rewrites the whole file, so hand-written comments in it are lost. Creates the dynamic root folder if needed. Returns `false` and logs an error if the file can not be written. Throws `InvalidOperationException` if `Load` has not set a dynamic root. |
 | `GetString` / `GetInt` / `GetFloat` / `GetBool` `(section, key)` | Returns the value. Logs an error and returns the default if it is missing or can not be converted. |
 | `TryGetString` / `TryGetInt` / `TryGetFloat` / `TryGetBool` `(section, key, out value)` | Returns `false` silently if the value is missing. Still logs an error if it can not be converted. |
 | `GetStaticPath` / `GetDynamicPath` `(section, key)` and their `TryGet` versions | Combines the value with the static or dynamic root. |
@@ -108,7 +121,8 @@ The type and the location are left out when they are not given, and an exception
 The user's home folder is written as `~` in every line, including exception texts and paths. A format
 text that does not match its parameters is logged as `<message> [Format error, parameters: <values>]`.
 A `LogEvent` subscriber that throws is reported in the log file, and the other subscribers still get
-the line. If the log folder can not be opened, an error is logged and Core keeps logging without a file.
+the line. If the log folder can not be opened or the log file can not be written, an error is logged and
+Core keeps logging without a file.
 
 | Config key | `module.json` value | Without the key | Meaning |
 |---|---|---|---|
@@ -189,7 +203,8 @@ An instance with its own state that a module or project can hold and save.
 | `NextInt(min, max)` | Number between `min` and `max`, both inclusive. Swaps them if `min > max`. |
 | `NextFloat()` / `NextFloat(min, max)` | Number between 0 and 1, or between `min` and `max`, both inclusive. |
 | `NextBool()` / `Chance(probability)` | Coin flip, or `true` with the given probability from 0 to 1. |
-| `Pick(list)` / `Shuffle(list)` | Random item, or shuffles the list in place. |
+| `PickObject(list)` / `PickValue(list)` | Random item of a list of classes or of values such as `int` and structs. Returns `null` if the list is empty. |
+| `Shuffle(list)` | Shuffles the list in place. |
 | `Fork()` | New independent instance seeded from this one. |
 
 ### PhanRandomHub

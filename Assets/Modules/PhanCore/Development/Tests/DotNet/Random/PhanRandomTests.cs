@@ -159,15 +159,37 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         [Test]
-        public void Pick_ReturnsListItem()
+        public void PickObject_ReturnsListItem()
         {
             PhanRandom random = new(9);
             string[] list = { "a", "b", "c" };
             HashSet<string> seen = new();
 
-            for (int i = 0; i < 1000; i++) seen.Add(random.Pick(list));
+            for (int i = 0; i < 1000; i++) seen.Add(random.PickObject(list));
 
             Assert.That(seen, Is.EquivalentTo(list));
+        }
+
+        [Test]
+        public void PickValue_ReturnsListItem()
+        {
+            PhanRandom random = new(9);
+            int[] list = { 1, 2, 3 };
+            HashSet<int> seen = new();
+
+            for (int i = 0; i < 1000; i++) seen.Add(random.PickValue(list).Value);
+
+            Assert.That(seen, Is.EquivalentTo(list));
+        }
+
+        [Test]
+        public void Pick_EmptyList_ReturnsNullAndKeepsState()
+        {
+            PhanRandom random = new(9);
+
+            Assert.That(random.PickObject(new List<string>()), Is.Null);
+            Assert.That(random.PickValue(new List<int>()), Is.Null);
+            Assert.That(random.State, Is.EqualTo(9UL));
         }
 
         [Test]

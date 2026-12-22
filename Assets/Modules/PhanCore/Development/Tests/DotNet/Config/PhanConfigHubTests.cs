@@ -621,6 +621,116 @@ namespace Phan.PhanCore.Net.Tests
             Assert.That(File.ReadAllText(UserFile), Is.EqualTo(second));
         }
 
+        [TestCase(null, "Key", "section")]
+        [TestCase("Section", null, "key")]
+        public void NullName_ThrowsArgumentNull(string section, string key, string parameter)
+        {
+            Load();
+
+            TestDelegate[] call_array =
+            {
+                () => PhanConfigHub.GetString(section, key),
+                () => PhanConfigHub.GetInt(section, key),
+                () => PhanConfigHub.GetFloat(section, key),
+                () => PhanConfigHub.GetBool(section, key),
+                () => PhanConfigHub.GetStaticPath(section, key),
+                () => PhanConfigHub.GetDynamicPath(section, key),
+                () => PhanConfigHub.TryGetString(section, key, out _),
+                () => PhanConfigHub.TryGetInt(section, key, out _),
+                () => PhanConfigHub.TryGetFloat(section, key, out _),
+                () => PhanConfigHub.TryGetBool(section, key, out _),
+                () => PhanConfigHub.TryGetStaticPath(section, key, out _),
+                () => PhanConfigHub.TryGetDynamicPath(section, key, out _),
+                () => PhanConfigHub.SetString(section, key, "a"),
+                () => PhanConfigHub.SetInt(section, key, 1),
+                () => PhanConfigHub.SetFloat(section, key, 1f),
+                () => PhanConfigHub.SetBool(section, key, true),
+                () => PhanConfigHub.Reset(section, key),
+            };
+
+            foreach (TestDelegate call in call_array)
+                Assert.That(Assert.Throws<ArgumentNullException>(call).ParamName, Is.EqualTo(parameter));
+
+            Assert.That(PhanConfigHub.DynamicEntryDict, Is.Empty);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Load_NullRoot_ThrowsAndKeepsLoadedValues(bool static_is_null)
+        {
+            WriteStatic("Core.ini", "[Logging]\nLevel=Info\n");
+            Load();
+
+            Assert.Throws<ArgumentNullException>(() => PhanConfigHub.Load((static_is_null ? null : _static), (static_is_null ? _dynamic : null)));
+
+            Assert.That(PhanConfigHub.GetString("Logging", "Level"), Is.EqualTo("Info"));
+            Assert.That(PhanConfigHub.StaticRoot, Is.EqualTo(_static));
+            Assert.That(PhanConfigHub.DynamicRoot, Is.EqualTo(_dynamic));
+        }
+
+        [Test]
+        public void Load_LockedUserFile_LogsErrorAndUsesShippedValues()
+        {
+            WriteStatic("Core.ini", "[Audio]\nVolume=5\n");
+            WriteUser("[Audio]\nVolume=7\n");
+            CaptureErrors();
+
+            using (new FileStream(UserFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Assert.DoesNotThrow(Load);
+
+            Assert.That(PhanConfigHub.GetInt("Audio", "Volume"), Is.EqualTo(5));
+            Assert.That(_errors, Has.Count.EqualTo(1));
+            Assert.That(_errors[0], Does.Contain("could not be read"));
+        }
+
+        [TestCase(nameof(PhanConfigHub.StaticRoot))]
+        [TestCase(nameof(PhanConfigHub.DynamicRoot))]
+        public void GetPath_WithoutRoot_ReturnsNullWithoutMissingError(string root_name)
+        {
+            WriteStatic("Core.ini", "[Logging]\nPath=Log\n");
+            Load();
+            typeof(PhanConfigHub).GetProperty(root_name).SetValue(null, null);
+            CaptureErrors();
+
+            string path = ((root_name == nameof(PhanConfigHub.StaticRoot)) ? PhanConfigHub.GetStaticPath("Logging", "Path") : PhanConfigHub.GetDynamicPath("Logging", "Path"));
+
+            Assert.That(path, Is.Null);
+            Assert.That(_errors, Is.Empty);
+        }
+
+        [Test]
+        public void Save_Success_ReturnsTrue()
+        {
+            Load();
+
+            Assert.That(PhanConfigHub.Save(), Is.True);
+        }
+
+        [Test]
+        public void Save_UnwritableUserFile_LogsErrorAndReturnsFalse()
+        {
+            Load();
+            Directory.CreateDirectory(UserFile);
+            CaptureErrors();
+
+            Assert.That(PhanConfigHub.Save(), Is.False);
+
+            Assert.That(_errors, Has.Count.EqualTo(1));
+            Assert.That(_errors[0], Does.Contain("could not be written"));
+        }
+
+        [Test]
+        public void Save_WithoutDynamicRoot_LogsFatalAndThrows()
+        {
+            typeof(PhanConfigHub).GetProperty(nameof(PhanConfigHub.DynamicRoot)).SetValue(null, null);
+            CaptureErrors();
+
+            Assert.Throws<InvalidOperationException>(() => PhanConfigHub.Save());
+
+            Assert.That(_errors, Has.Count.EqualTo(1));
+            Assert.That(_errors[0], Does.Contain("[FATAL]"));
+        }
+
         [Test]
         public void Clear_EmptiesShippedAndUserValues()
         {

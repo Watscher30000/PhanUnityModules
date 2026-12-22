@@ -21,8 +21,11 @@ namespace Phan.PhanCore.Net
 
         public const string TYPE_ERROR_LOG = "Value of Entry({1}) in Section({0}) could not be converted to Type({2}): Returning default value";
 
-        public const string PATH_FATAL_LOG = "The DynamicRoot is not set: Can not read user config values";
+        public const string PATH_FATAL_LOG = "The DynamicRoot is not set: Can not write user config values";
         public const string FOLDER_FATAL_LOG = "The directory \"{0}\" does not exist: Can not read config values";
+
+        public const string DYNAMIC_READ_ERROR_LOG = "User config \"{0}\" could not be read: Using default values";
+        public const string DYNAMIC_WRITE_ERROR_LOG = "User config \"{0}\" could not be written";
 
         private static readonly string[] HomePathVariantArray;
 
@@ -47,7 +50,7 @@ namespace Phan.PhanCore.Net
 
         public static string GetDynamicPath(string section, string key)
         {
-            if (!TryGetDynamicPath(section, key, out string value)) LogMissingEntry(section, key);
+            if (!TryGetDynamicPath(section, key, out string value) && !HasEntry(section, key)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -67,7 +70,7 @@ namespace Phan.PhanCore.Net
 
         public static string GetStaticPath(string section, string key)
         {
-            if (!TryGetStaticPath(section, key, out string value)) LogMissingEntry(section, key);
+            if (!TryGetStaticPath(section, key, out string value) && !HasEntry(section, key)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -104,7 +107,7 @@ namespace Phan.PhanCore.Net
 
         public static int GetInt(string section, string key)
         {
-            if (!TryGetInt(section, key, out int value)) LogMissingEntry(section, key);
+            if (!TryGetInt(section, key, out int value) && !HasEntry(section, key)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -134,7 +137,7 @@ namespace Phan.PhanCore.Net
 
         public static float GetFloat(string section, string key)
         {
-            if (!TryGetFloat(section, key, out float value)) LogMissingEntry(section, key);
+            if (!TryGetFloat(section, key, out float value) && !HasEntry(section, key)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -164,7 +167,7 @@ namespace Phan.PhanCore.Net
 
         public static bool GetBool(string section, string key)
         {
-            if (!TryGetBool(section, key, out bool value)) LogMissingEntry(section, key);
+            if (!TryGetBool(section, key, out bool value) && !HasEntry(section, key)) LogMissingEntry(section, key);
 
             return value;
         }
@@ -196,8 +199,16 @@ namespace Phan.PhanCore.Net
 
         }
 
+        private static void ValidateName(string section, string key)
+        {
+            if (section == null) throw new ArgumentNullException(nameof(section));
+            if (key == null) throw new ArgumentNullException(nameof(key));
+        }
+
         private static bool ReadDynamicEntry(string section, string key, out PhanINIEntry? value)
         {
+            ValidateName(section, key);
+
             PhanINISection obj;
 
             value = null;
@@ -222,10 +233,11 @@ namespace Phan.PhanCore.Net
             return value.HasValue;
         }
 
+        private static bool HasEntry(string section, string key)
+            => (ReadDynamicEntry(section, key, out _) || ReadStaticEntry(section, key, out _));
+
         private static void LogMissingEntry(string section, string key)
         {
-            if (ReadDynamicEntry(section, key, out _) || ReadStaticEntry(section, key, out _)) return;
-
             if (StaticEntryDict.ContainsKey(section.ToUpperInvariant())) PhanLogHub.Error(NULL_ENTRY_ERROR_LOG, typeof(PhanConfigHub), section, key);
             else PhanLogHub.Error(NULL_SECTION_ERROR_LOG, typeof(PhanConfigHub), section);
         }
@@ -245,6 +257,8 @@ namespace Phan.PhanCore.Net
 
         private static void WriteValue(string section, string key, string value)
         {
+            ValidateName(section, key);
+
             PhanINISection obj = WriteSection(section);
             PhanINIEntry entry = WriteEntry(obj, key, value);
 
@@ -307,6 +321,9 @@ namespace Phan.PhanCore.Net
 
         public static void Load(string static_root_path, string dynamic_root_path)
         {
+            if (static_root_path == null) throw new ArgumentNullException(nameof(static_root_path));
+            if (dynamic_root_path == null) throw new ArgumentNullException(nameof(dynamic_root_path));
+
             StaticRoot = static_root_path;
             DynamicRoot = dynamic_root_path;
 
@@ -350,8 +367,17 @@ namespace Phan.PhanCore.Net
 
             if (!File.Exists(file_path)) return;
 
-            using (StreamReader reader = File.OpenText(file_path))
-                dict = PhanINIParser.Read(reader, Path.GetFileName(file_path));
+            try
+            {
+                using (StreamReader reader = File.OpenText(file_path))
+                    dict = PhanINIParser.Read(reader, Path.GetFileName(file_path));
+            }
+            catch (Exception exception)
+            {
+                PhanLogHub.Error(exception, DYNAMIC_READ_ERROR_LOG, typeof(PhanConfigHub), file_path);
+
+                return;
+            }
 
             MergeDictIntoDict(DynamicEntryDict, dict);
             CrossReferenceDynamicWithStatic();
@@ -432,27 +458,38 @@ namespace Phan.PhanCore.Net
 
         #region Save
 
-        public static void Save()
+        public static bool Save()
         {
+            ValidateDynamicRoot();
+
             StringBuilder builder = new();
+            string file_path = Path.Combine(DynamicRoot, DYNAMIC_FILE_NAME);
 
             PhanINIParser.Write(DynamicEntryDict.Values, builder, true);
 
-            using (StreamWriter writer = new StreamWriter(Path.Combine(FetchDynamicRoot(), DYNAMIC_FILE_NAME), false))
-                writer.Write(builder.ToString());
-        }
-
-        private static string FetchDynamicRoot()
-        {
-            if (DynamicRoot == null)
+            try
             {
-                PhanLogHub.Fatal(PATH_FATAL_LOG, typeof(PhanConfigHub));
-                throw new NullReferenceException(PATH_FATAL_LOG);
+                Directory.CreateDirectory(DynamicRoot);
+
+                using (StreamWriter writer = new StreamWriter(file_path, false))
+                    writer.Write(builder.ToString());
+            }
+            catch (Exception exception)
+            {
+                PhanLogHub.Error(exception, DYNAMIC_WRITE_ERROR_LOG, typeof(PhanConfigHub), file_path);
+
+                return false;
             }
 
-            Directory.CreateDirectory(DynamicRoot);
+            return true;
+        }
 
-            return DynamicRoot;
+        private static void ValidateDynamicRoot()
+        {
+            if (DynamicRoot != null) return;
+
+            PhanLogHub.Fatal(PATH_FATAL_LOG, typeof(PhanConfigHub));
+            throw new InvalidOperationException(PATH_FATAL_LOG);
         }
 
         #endregion
@@ -485,6 +522,8 @@ namespace Phan.PhanCore.Net
 
         public static void Reset(string section, string key)
         {
+            ValidateName(section, key);
+
             PhanINISection obj;
 
             if (!DynamicEntryDict.TryGetValue(section.ToUpperInvariant(), out obj)) return;

@@ -21,6 +21,7 @@ namespace Phan.PhanCore.Net
         public const string FORMAT_ERROR_LOG = "{0} [Format error, parameters: {1}]";
         public const string HANDLER_ERROR_LOG = "LogEvent handler({0}) threw an exception";
         public const string WRITER_ERROR_LOG = "Log folder({0}) could not be opened: Logging without file";
+        public const string FILE_ERROR_LOG = "Log file could not be written: Logging without file";
         public const string DELETE_WARNING_LOG = "Old log file({0}) could not be deleted: {1}";
 
         public const string PARAMETER_SEPARATOR = ", ";
@@ -76,7 +77,17 @@ namespace Phan.PhanCore.Net
         {
             if (Writer == null) return;
 
-            Writer.WriteLine(line);
+            try
+            {
+                Writer.WriteLine(line);
+            }
+            catch (Exception exception)
+            {
+                CloseWriter(exception);
+
+                return;
+            }
+
             BatchCount++;
 
             if (BatchCount >= BatchSize || level >= PhanLogLevel.ERROR) Flush();
@@ -110,7 +121,7 @@ namespace Phan.PhanCore.Net
             string location = ((file_name_path == null) ? string.Empty : $" ({file_name_path}:{line_number})");
             string trace = ((exception == null) ? string.Empty : (Environment.NewLine + exception));
 
-            return PhanConfigHub.MaskHomePath($"{DateTime.Now.ToString(TIME_FORMAT, CultureInfo.InvariantCulture)} [{LevelNameArray[(int)level]}] {source}{text}{location}{trace}");
+            return PhanConfigHub.MaskHomePath($"{DateTime.Now.ToString(TIME_FORMAT, CultureInfo.InvariantCulture)} [{level}] {source}{text}{location}{trace}");
         }
 
         private static string FormatText(string message, object[] parameter)
@@ -240,9 +251,7 @@ namespace Phan.PhanCore.Net
         {
             if (!IsBooted) return;
 
-            Writer?.Dispose();
-            Writer = null;
-            BatchCount = 0;
+            CloseWriter();
 
             IsBooted = false;
         }
@@ -251,8 +260,15 @@ namespace Phan.PhanCore.Net
         {
             if (Writer == null) return;
 
-            Writer.Flush();
-            BatchCount = 0;
+            try
+            {
+                Writer.Flush();
+                BatchCount = 0;
+            }
+            catch (Exception exception)
+            {
+                CloseWriter(exception);
+            }
         }
 
         public static void Clear()
@@ -287,6 +303,25 @@ namespace Phan.PhanCore.Net
             }
 
             if (file_count > 0) DeleteOldFiles(folder_path, file_path, file_count);
+        }
+
+        private static void CloseWriter(Exception reason = null)
+        {
+            StreamWriter writer = Writer;
+
+            Writer = null;
+            BatchCount = 0;
+
+            try
+            {
+                writer?.Dispose();
+            }
+            catch (Exception exception)
+            {
+                reason ??= exception;
+            }
+
+            if (reason != null) Error(reason, FILE_ERROR_LOG, typeof(PhanLogHub));
         }
 
         private static void DeleteOldFiles(string folder_path, string file_path, int file_count)

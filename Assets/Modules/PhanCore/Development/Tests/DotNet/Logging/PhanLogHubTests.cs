@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using NUnit.Framework;
 
 namespace Phan.PhanCore.Net.Tests
@@ -79,6 +80,19 @@ namespace Phan.PhanCore.Net.Tests
         }
 
         private string[] GetLogFiles() => Directory.GetFiles(LogFolder, "*" + PhanLogHub.FILE_EXTENSION);
+
+        private static void BreakLogFile(int batch_size = 0)
+        {
+            MemoryStream stream = new();
+            StreamWriter writer = new(stream);
+            stream.Dispose();
+
+            typeof(PhanLogHub).GetField("Writer", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, writer);
+            typeof(PhanLogHub).GetField("BatchSize", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, batch_size);
+        }
+
+        private void AssertFileErrorLoggedOnce()
+            => Assert.That(_lines, Has.Exactly(1).Matches<KeyValuePair<PhanLogLevel, string>>(entry => entry.Value.Contains(PhanLogHub.FILE_ERROR_LOG)));
 
         private static void ThrowOnLog(PhanLogLevel level, string line) => throw new InvalidOperationException("handler failed");
 
@@ -478,6 +492,60 @@ namespace Phan.PhanCore.Net.Tests
             Boot("Level=1\n");
 
             Assert.DoesNotThrow(() => PhanLogHub.Flush());
+        }
+
+        [TestCase(1)]
+        [TestCase(100000)]
+        public void Log_BrokenFile_DoesNotThrowAndLogsWithoutFile(int length)
+        {
+            string text = new('x', length);
+            Boot("Level=1\n");
+            BreakLogFile();
+
+            Assert.DoesNotThrow(() => PhanLogHub.Info(text));
+            Assert.DoesNotThrow(() => PhanLogHub.Info("second"));
+
+            AssertFileErrorLoggedOnce();
+            Assert.That(_lines, Has.Count.EqualTo(3));
+            Assert.That(_lines[1].Value, Does.EndWith("[INFO] " + text));
+            Assert.That(_lines[2].Value, Does.EndWith("[INFO] second"));
+        }
+
+        [Test]
+        public void Flush_BrokenFile_DoesNotThrow()
+        {
+            Boot("Level=1\n");
+            BreakLogFile(50);
+            PhanLogHub.Info("pooled");
+            Assert.That(_lines, Has.Count.EqualTo(1));
+
+            Assert.DoesNotThrow(() => PhanLogHub.Flush());
+
+            AssertFileErrorLoggedOnce();
+        }
+
+        [Test]
+        public void ShutDown_BrokenFile_DoesNotThrowAndShutsDown()
+        {
+            Boot("Level=1\n");
+            BreakLogFile(50);
+            PhanLogHub.Info("pooled");
+            Assert.That(_lines, Has.Count.EqualTo(1));
+
+            Assert.DoesNotThrow(() => PhanLogHub.ShutDown());
+
+            Assert.That(PhanLogHub.IsBooted, Is.False);
+            AssertFileErrorLoggedOnce();
+        }
+
+        [Test]
+        public void Log_UnknownLevel_WritesNumber()
+        {
+            Boot("Level=1\n");
+
+            Assert.DoesNotThrow(() => PhanLogHub.Log((PhanLogLevel)9, "odd"));
+
+            Assert.That(_lines[0].Value, Does.EndWith("[9] odd"));
         }
 
         [Test]

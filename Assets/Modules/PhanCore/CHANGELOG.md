@@ -21,4 +21,6 @@ All notable changes to this module are documented here. Versions follow semantic
 - Unity: editor-only `PhanCoreStaticReset` for Play Mode without a domain reload, the optional
   `PhanLogUnityBridge` that forwards log lines to the Unity console and the optional
   `PhanLogFlushOnQuit` that closes the log file when the app quits.
+- Errors: Core throws only when it can not work or the calling code is wrong; `Save` returns `false` when
+  `user.ini` can not be written, and an unreadable `user.ini` or a broken log file is only logged.
 - `module.json`: `optional` lists optional parts, `config` lists the config keys Core needs.

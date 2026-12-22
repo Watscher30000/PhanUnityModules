@@ -70,7 +70,11 @@ namespace Phan.PhanCore.Net
 
         #region Collection
 
-        public T Pick<T>(IReadOnlyList<T> list) => list[NextInt(0, list.Count - 1)];
+        public T PickObject<T>(IReadOnlyList<T> list) where T : class
+            => ((list.Count == 0) ? null : list[NextInt(0, list.Count - 1)]);
+
+        public T? PickValue<T>(IReadOnlyList<T> list) where T : struct
+            => ((list.Count == 0) ? (T?)null : list[NextInt(0, list.Count - 1)]);
 
         public void Shuffle<T>(IList<T> list)
         {
