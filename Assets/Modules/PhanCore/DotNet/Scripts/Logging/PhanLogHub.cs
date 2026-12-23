@@ -66,7 +66,7 @@ namespace Phan.PhanCore.Net
             {
                 KeyValuePair<PhanLogLevel, string> entry = LogQueue.Dequeue();
 
-                if (ValidateLevel(entry.Key)) PublishLine(entry.Key, entry.Value);
+                if (ValidateLevel(entry.Key)) PublishLog(entry.Key, entry.Value);
             }
         }
 
@@ -76,11 +76,11 @@ namespace Phan.PhanCore.Net
 
             string line = FormatLine(level, exception, message, type, file_name_path, line_number, parameter);
 
-            if (IsBooted) PublishLine(level, line);
+            if (IsBooted) PublishLog(level, line);
             else LogQueue.Enqueue(new(level, line));
         }
 
-        private static void PublishLine(PhanLogLevel level, string line)
+        private static void PublishLog(PhanLogLevel level, string line)
         {
             WriteLine(line);
             BroadcastLog(level, line);
