@@ -3,7 +3,18 @@
   "displayName": "Phan Localization",
   "version": "0.1.0",
   "description": "Localization of static text and dynamic text such as player-created content.",
-  "dependencies": {},
+  "dependencies": { "PhanCore": "0.1.0" },
   "unityPackages": {},
+  "optional": {
+    "LocalizationStaticReset": ["DotUnity/Scripts/PhanLocalizationStaticReset.cs"]
+  },
+  "config": {
+    "Localization": {
+      "Folder": { "value": "locale", "comment": "Language folder relative to the static root" },
+      "Language": { "value": "en", "comment": "Language code, for example en or de-AT" },
+      "Fallback": { "value": "true", "comment": "false shows the key of every text missing in the current language" },
+      "FallbackLanguage": { "value": "en", "comment": "Used when a text is missing in the current language" }
+    }
+  },
   "minUnity": "6000.4"
 }
