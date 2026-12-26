@@ -3,7 +3,7 @@
   "displayName": "Phan Entities",
   "version": "0.1.0",
   "description": "Entity and data handling: entity classes, a runtime database and read/write operations for entities and data.",
-  "dependencies": {},
+  "dependencies": { "PhanCore": "0.1.0", "PhanLocalization": "0.1.0" },
   "unityPackages": {},
   "minUnity": "6000.4"
 }

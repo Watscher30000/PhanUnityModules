@@ -1,0 +1,14 @@
+{
+    "name": "Phan.PhanEntities.Net",
+    "rootNamespace": "Phan.PhanEntities.Net",
+    "references": ["Phan.PhanCore.Net", "Phan.PhanLocalization.Net"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": ["!PHAN_HUB_BUILD"],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
