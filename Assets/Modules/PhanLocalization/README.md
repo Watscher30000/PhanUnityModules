@@ -217,6 +217,7 @@ comments and skipped lines are lost; the previous version is kept as `.bak`.
 | `TryGet(language, key, out text)` | The unformatted text of exactly this language, for editors. |
 | `Set(language, key, text)` | Changes a content text until `Save` writes it. `null` removes it. |
 | `Remove(language, key)` | Removes a content text. If another file has the same key, that one is used after the next mount. |
+| `RemoveAll(key)` | Removes a content text and all texts below it in every language, for example everything of `map.5.city.4`. Returns `false` if there was none. |
 | `Save(id)` | Writes the changed files of a content. Returns `false` and logs an error if a file can not be written; the next `Save` tries it again. |
 
 A language is read from disk when its first text is needed and then stays in memory.

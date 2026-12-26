@@ -392,6 +392,39 @@ namespace Phan.PhanLocalization.Net.Tests
         }
 
         [Test]
+        public void RemoveAll_DeletesTheKeyAndEverythingBelowInAllLanguages()
+        {
+            WriteFile("map/locale/en.default.yaml", "$.city.1: City\n$.city.1.name: Atlantis\n$.city.10.name: Rome\n$.name: Earth\n");
+            WriteFile("map/locale/fr.yaml", "$.city.1.name: Atlantide\n");
+            Load("en");
+            Mount("map.5");
+
+            Assert.That(PhanLocalizationHub.RemoveAll("Map.5.City.1"), Is.True);
+            Assert.That(PhanLocalizationHub.RemoveAll("map.5.city.1"), Is.False);
+            Assert.That(PhanLocalizationHub.Save("map.5"), Is.True);
+            Mount("map.5");
+            AssertLog(PhanLogLevel.WARNING, "Content(map.5)");
+
+            Assert.That(PhanLocalizationHub.TryGet("en", "map.5.city.1", out _), Is.False);
+            Assert.That(PhanLocalizationHub.TryGet("en", "map.5.city.1.name", out _), Is.False);
+            Assert.That(PhanLocalizationHub.TryGet("fr", "map.5.city.1.name", out _), Is.False);
+            AssertText("map.5.city.10.name", "Rome");
+            AssertText("map.5.name", "Earth");
+            AssertNoLogs();
+        }
+
+        [Test]
+        public void RemoveAll_GameText_FailsAndLogs()
+        {
+            Load("en");
+
+            Assert.That(PhanLocalizationHub.RemoveAll("menu"), Is.False);
+
+            AssertLog(PhanLogLevel.ERROR, "Text(menu)");
+            AssertText("menu.start", "Start");
+        }
+
+        [Test]
         public void Set_GameText_FailsAndLogs()
         {
             Load("en");

@@ -256,6 +256,9 @@ namespace Phan.PhanLocalization.Net
         public static bool Remove(string language, string key)
             => (TryFindEditable(key, out PhanLocale locale, out string content_key) && locale.Remove(language, content_key));
 
+        public static bool RemoveAll(string key)
+            => (TryFindEditable(key, out PhanLocale locale, out string content_key) && locale.RemoveAll(content_key));
+
         private static bool TryGetMount(string id, out PhanLocale locale)
         {
             if (MountDict.TryGetValue(id.ToLowerInvariant(), out locale)) return true;

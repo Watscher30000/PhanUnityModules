@@ -191,6 +191,24 @@ namespace Phan.PhanLocalization.Net
             return true;
         }
 
+        public bool RemoveAll(string key)
+        {
+            string prefix = (key + PhanYAMLParser.KEY_SEPARATOR);
+            bool is_removed = false;
+
+            foreach (string language in LanguageDict.Keys)
+            {
+                TryRead(language, out LanguageData data);
+
+                foreach (string item in new List<string>(data.TextDict.Keys))
+                {
+                    if (item == key || item.StartsWith(prefix, StringComparison.Ordinal)) is_removed |= Remove(language, item);
+                }
+            }
+
+            return is_removed;
+        }
+
         public bool Save()
         {
             bool is_saved = true;
