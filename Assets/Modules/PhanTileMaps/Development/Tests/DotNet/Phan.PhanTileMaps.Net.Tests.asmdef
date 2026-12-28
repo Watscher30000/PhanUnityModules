@@ -1,0 +1,14 @@
+{
+    "name": "Phan.PhanTileMaps.Net.Tests",
+    "rootNamespace": "Phan.PhanTileMaps.Net.Tests",
+    "references": ["UnityEngine.TestRunner", "UnityEditor.TestRunner", "Phan.PhanCore.Net", "Phan.PhanLocalization.Net", "Phan.PhanEntities.Net", "Phan.PhanTileMaps.Net"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

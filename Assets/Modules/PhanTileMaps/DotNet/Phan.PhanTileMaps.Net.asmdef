@@ -1,0 +1,14 @@
+{
+    "name": "Phan.PhanTileMaps.Net",
+    "rootNamespace": "Phan.PhanTileMaps.Net",
+    "references": ["Phan.PhanCore.Net", "Phan.PhanLocalization.Net", "Phan.PhanEntities.Net"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": ["!PHAN_HUB_BUILD"],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
